@@ -8,6 +8,8 @@ import urllib.request
 import numpy as np
 from strategy import (
     V1_0_CONFIG,
+    build_account_profit_curve,
+    build_benchmark_12y_curve,
     build_rebalance_order,
     evaluate_period,
     fetch_live_quotes,
@@ -167,9 +169,22 @@ class TestV10Strategy(unittest.TestCase):
                 self.assertIn("盈亏与月度操作台", html_text)
                 self.assertIn("1分钟自动刷新", html_text)
 
+            for mod_path in (
+                "/static/app.js",
+                "/static/components/ProfitChart.js",
+                "/static/components/HudBar.js",
+                "/static/styles/components.css",
+            ):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{mod_path}") as resp_mod:
+                    self.assertEqual(resp_mod.status, 200)
+                    self.assertGreater(len(resp_mod.read()), 100)
+
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state") as resp_state:
                 st_data = json.loads(resp_state.read().decode("utf-8"))
                 self.assertEqual(len(st_data["quotes"]), 4)
+                self.assertIn("account_curve", st_data)
+                self.assertIn("benchmark_curve", st_data)
+                self.assertGreater(len(st_data["benchmark_curve"]["points"]), 100)
 
             req_quotes = urllib.request.Request(
                 f"http://127.0.0.1:{port}/api/quotes",
@@ -238,8 +253,73 @@ class TestV10Strategy(unittest.TestCase):
             self.assertAlmostEqual(loaded_b.available_cash, 61.0, places=2)
             self.assertAlmostEqual(loaded_b.net_invested_capital, 100000.0, places=2)
             self.assertEqual(len(loaded_b.history), 1)
+            self.assertEqual(loaded_b.history[0].holdings["512890"], 12200)
             self.assertIn("买入 512890", loaded_b.history[0].trade_summary)
             self.assertIn("买入 511220", loaded_b.history[0].trade_summary)
+
+    def test_profit_curve_fee_and_cost_override_invariance(self) -> None:
+        specs = list_all_specs(V1_0_CONFIG)
+        quotes = fetch_live_quotes(specs)
+        exec_prices = {c: q.price for c, q in quotes.items()}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_file = os.path.join(tmpdir, "portfolio.json")
+            holdings = {"512890": 1200, "159915": 0, "518880": 0, "511220": 800}
+            market_val = sum(holdings[c] * exec_prices[c] for c in holdings)
+            # 模拟投入 10000 元本金，买入成交后券商扣除了 3.50 元交易手续费（剩余现金减少 3.50 元）
+            fee = 3.50
+            rem_cash = round(10000.0 - market_val - fee, 2)
+            state_init = save_portfolio(
+                V1_0_CONFIG,
+                holdings=holdings,
+                available_cash=rem_cash,
+                path=p_file,
+                net_invested_capital=10000.0,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+            )
+
+            curve_before = build_account_profit_curve(V1_0_CONFIG, state_init, quotes)
+            self.assertTrue(curve_before["has_data"])
+            last_pt = curve_before["points"][-1]
+            self.assertAlmostEqual(last_pt["pnl"], -fee, places=1)
+
+            # 修改单只 ETF 的成本单价不应改变账户真实总净收益曲线
+            state_cost_edited = save_portfolio(
+                V1_0_CONFIG,
+                holdings=holdings,
+                available_cash=rem_cash,
+                path=p_file,
+                cost_prices_override={"512890": exec_prices["512890"] * 1.15},
+                record_snapshot=False,
+            )
+            curve_after_cost = build_account_profit_curve(V1_0_CONFIG, state_cost_edited, quotes)
+            self.assertAlmostEqual(
+                curve_before["points"][-1]["pnl"],
+                curve_after_cost["points"][-1]["pnl"],
+                places=2,
+            )
+
+            # 新转入 5000 元工资后，总资产与累计投入本金同步增加 5000 元，净收益曲线不产生虚假跳涨
+            state_topup = save_portfolio(
+                V1_0_CONFIG,
+                holdings=holdings,
+                available_cash=rem_cash + 5000.0,
+                path=p_file,
+                net_invested_capital=15000.0,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+            )
+            curve_topup = build_account_profit_curve(V1_0_CONFIG, state_topup, quotes)
+            self.assertAlmostEqual(
+                curve_before["points"][-1]["pnl"],
+                curve_topup["points"][-1]["pnl"],
+                places=2,
+            )
+
+            bench = build_benchmark_12y_curve(self.bt, base_capital=10000.0)
+            self.assertTrue(bench["has_data"])
+            self.assertGreater(bench["points"][-1]["total_assets"], 25000.0)
 
 
 if __name__ == "__main__":

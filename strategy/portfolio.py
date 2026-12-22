@@ -22,6 +22,8 @@ class PortfolioSnapshot:
     total_pnl: float
     total_pnl_pct: float
     trade_summary: str = ""
+    holdings: dict[str, int] = field(default_factory=dict)
+    available_cash: float = 0.0
 
 
 @dataclass
@@ -142,6 +144,13 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
             total_pnl=float(item.get("total_pnl", 0.0)),
             total_pnl_pct=float(item.get("total_pnl_pct", 0.0)),
             trade_summary=str(item.get("trade_summary", "")),
+            holdings={
+                s.code: max(0, int(item["holdings"].get(s.code, 0)))
+                for s in specs
+            }
+            if isinstance(item.get("holdings"), dict) and len(item.get("holdings")) > 0
+            else {},
+            available_cash=max(0.0, float(item.get("available_cash", 0.0))),
         )
         for item in hist_raw
     ]
@@ -225,6 +234,8 @@ def save_portfolio(
             total_pnl=tot_pnl,
             total_pnl_pct=tot_pct,
             trade_summary=summary_text,
+            holdings=dict(clean_h),
+            available_cash=clean_cash,
         )
         hist.append(snap)
         hist = hist[-120:]

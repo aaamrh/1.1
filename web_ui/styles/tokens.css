@@ -1,0 +1,189 @@
+:root {
+  --bg-cream: #F5EFE6;
+  --dot-color: #D6CEC2;
+  --ink: #1A1A1A;
+  --paper: #FFFFFF;
+  --paper-soft: #FAF7F2;
+  --coral: #F04E37;
+  --coral-soft: #FFF0ED;
+  --cobalt: #2546F0;
+  --cobalt-hover: #1B36C9;
+  --cobalt-soft: #EEF2FF;
+  --mint: #1E9E63;
+  --mint-hover: #16834F;
+  --mint-soft: #E9FBF2;
+  --purple: #7356DF;
+  --amber: #F5C242;
+  --amber-soft: #FFF8E1;
+  --muted: #5C5852;
+  --line-light: #EAE4DA;
+  --border-w: 2px;
+  --shadow-md: 4px 4px 0px #1A1A1A;
+  --shadow-sm: 3px 3px 0px #1A1A1A;
+  --cursor-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 3 L4 19 L8.6 14.8 L11.8 21 L14.6 19.6 L11.4 13.5 L17.5 13.5 Z' fill='%23FFFDF9' stroke='%231A1A1A' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
+  --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 3 L4 19 L8.6 14.8 L11.8 21 L14.6 19.6 L11.4 13.5 L17.5 13.5 Z' fill='%232546F0' stroke='%231A1A1A' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='18.5' cy='5.5' r='3' fill='%23F5C242' stroke='%231A1A1A' stroke-width='1.6'/%3E%3C/svg%3E") 3 2, pointer;
+  --cursor-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 4 H16 M12 4 V20 M8 20 H16' fill='none' stroke='%231A1A1A' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, text;
+}
+
+::selection {
+  background: #FDE08D;
+  color: #1A1A1A;
+}
+
+::-moz-selection {
+  background: #FDE08D;
+  color: #1A1A1A;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  cursor: var(--cursor-default);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
+  background-color: var(--bg-cream);
+  background-image: radial-gradient(var(--dot-color) 1.35px, transparent 1.35px);
+  background-size: 20px 20px;
+  color: var(--ink);
+  line-height: 1.5;
+  cursor: var(--cursor-default);
+}
+
+button,
+a,
+label,
+.tab-pill,
+.tiny-link,
+.hud-auto-chip,
+.step-adj,
+.copy-code,
+.seg-btn {
+  cursor: var(--cursor-pointer);
+}
+
+button,
+.btn,
+.held-badge,
+.tab-pill,
+.seg-btn,
+.eyebrow-pill,
+.badge-purple,
+.win-bar,
+.step-head,
+.copy-code-icon {
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-cream);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C8BFB2;
+  border: 2px solid var(--bg-cream);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9E9589;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pnl-up {
+  color: var(--coral);
+}
+
+.pnl-down {
+  color: var(--mint);
+}
+
+.pnl-flat {
+  color: var(--ink);
+}
+
+.wrap {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 26px 18px 56px;
+}
+
+.hero-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+@media (min-width: 861px) {
+  .hero-header {
+    padding-right: 220px;
+  }
+}
+
+.eyebrow-pill {
+  display: inline-block;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 11px;
+  border-radius: 7px;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.hero-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+.hero-title .accent {
+  color: var(--coral);
+}
+
+.badge-purple {
+  display: inline-block;
+  background: var(--purple);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0px var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
