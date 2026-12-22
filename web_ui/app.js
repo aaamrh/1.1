@@ -71,6 +71,14 @@ class StrategyDashboardApp {
         this.activeWithdrawTrialAmt = 0;
         return this.computePlan(animate);
       },
+      onResetHoldings: async () => {
+        this.activeWithdrawTrialAmt = 0;
+        if (this.portfolio) {
+          this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes, this.portfolio.holdings);
+        }
+        await this.computePlan(false);
+        this.hud.showToast('已恢复为账本持仓股数');
+      },
       onConfirmManualSave: overrideCash => this.saveManualInputs(overrideCash),
       onPrivacyNotice: msg => this.hud.showToast(msg),
     });
@@ -130,7 +138,7 @@ class StrategyDashboardApp {
       this.chart.update(accountCurve, this.benchmarkCurve);
     }
     this.orderPanel.update(order, this.portfolio, this.dividendStatus, animateSteps);
-    this.records.updateCompareRows(order.rows);
+    this.records.updateCompareRows(order.rows, this.portfolio ? this.portfolio.holdings : null);
     this.records.updateHistory(this.portfolio ? this.portfolio.history : []);
     this.records.updateDividends(this.dividendStatus);
   }
@@ -159,7 +167,7 @@ class StrategyDashboardApp {
     this.syncLedgerCashFromPortfolio();
 
     document.getElementById('bootOverlay').classList.add('done');
-    this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes);
+    this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes, this.portfolio.holdings);
     this.applyOrderView(data.initial_order, data.account_curve, true);
     this.hud.startPolling();
   }
@@ -178,7 +186,12 @@ class StrategyDashboardApp {
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
     if (data.dividend_status) this.dividendStatus = data.dividend_status;
-    this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
+    this.ledger.updateHoldings(
+      this.specs,
+      payload.holdings,
+      this.quotes,
+      this.portfolio ? this.portfolio.holdings : null,
+    );
     this.applyOrderView(data.order, data.account_curve, animateSteps);
   }
 
@@ -199,7 +212,12 @@ class StrategyDashboardApp {
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
     if (data.dividend_status) this.dividendStatus = data.dividend_status;
-    this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
+    this.ledger.updateHoldings(
+      this.specs,
+      payload.holdings,
+      this.quotes,
+      this.portfolio ? this.portfolio.holdings : null,
+    );
     this.applyOrderView(data.order, data.account_curve, false);
     this.hud.setRefreshBusy(false);
     if (!silent) this.hud.showToast('已刷新盘口最新价格与盈亏');
@@ -411,7 +429,7 @@ class StrategyDashboardApp {
     this.syncLedgerCashFromPortfolio();
     const syncNote = respData.git_sync ? respData.git_sync.message : '已归档最新持仓';
     this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
-    this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes);
+    this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes, this.portfolio.holdings);
     this.hud.showToast(syncNote);
     await this.computePlan(false);
   }

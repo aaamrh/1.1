@@ -223,7 +223,7 @@ export class RecordsWindow {
     document.getElementById('tabBtnDividends').classList.toggle('active', which === 'dividends');
   }
 
-  updateCompareRows(rows) {
+  updateCompareRows(rows, savedHoldings = null) {
     const masked = isPrivacyHidden();
     const tbody = document.getElementById('compareTableBody');
     const tableBuilt = rows.length > 0 && document.getElementById('cmp_tr_' + rows[0].code) !== null;
@@ -261,7 +261,11 @@ export class RecordsWindow {
       const dayCls = pnlClass(r.day_change_pct);
       const holdCls = pnlClass(r.holding_pnl);
       const isHeld = r.current_shares > 0;
-      const heldTag = isHeld ? ` <span class="held-badge">持仓中</span>` : '';
+      const savedSh = savedHoldings ? (savedHoldings[r.code] || 0) : r.current_shares;
+      const isModified = savedHoldings !== null && r.current_shares !== savedSh;
+      const heldTag = isModified
+        ? ` <span class="held-badge is-draft">试算中</span>`
+        : (savedSh > 0 ? ` <span class="held-badge">持仓中</span>` : '');
       const costHtml = isHeld
         ? (masked
           ? '****'

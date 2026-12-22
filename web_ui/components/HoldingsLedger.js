@@ -20,14 +20,17 @@ const ROLE_COLORS = {
 };
 
 export class HoldingsLedger {
-  constructor({ mount, onComputePlan, onConfirmManualSave, onPrivacyNotice }) {
+  constructor({ mount, onComputePlan, onResetHoldings, onConfirmManualSave, onPrivacyNotice }) {
     this.mount = mount;
     this.onComputePlan = onComputePlan;
+    this.onResetHoldings = onResetHoldings;
     this.onConfirmManualSave = onConfirmManualSave;
     this.onPrivacyNotice = onPrivacyNotice;
     this.specs = [];
     this.quotes = {};
+    this.savedHoldings = {};
     this.actualHoldings = {};
+    this.savedStampLabel = '首次建仓请在上方【总资产】点 +转入';
     this.actualAvailableCash = 0;
     this.lockedCash = 0;
     this.renderShell();
@@ -46,7 +49,10 @@ export class HoldingsLedger {
           <span class="win-spacer"></span>
         </div>
         <div class="win-body">
-          <div class="hint-bar" id="savedStamp">首次建仓请在上方【总资产】点 +转入</div>
+          <div class="hint-bar ledger-stamp-bar" id="savedStamp">
+            <span id="savedStampText">${this.savedStampLabel}</span>
+            <button type="button" class="ledger-reset-chip" id="topResetHoldingsBtn" style="display:none;">↺ 重置</button>
+          </div>
           <div id="holdingsInputs"></div>
 
           <div class="cash-single-box">
@@ -61,7 +67,8 @@ export class HoldingsLedger {
 
           <button type="button" class="btn btn-primary-calc" id="planBtn">生成操作单（仅试算）</button>
 
-          <div class="manual-sync-bar" style="justify-content:flex-end;">
+          <div class="manual-sync-bar">
+            <button type="button" class="btn btn-secondary" id="resetHoldingsBtn" disabled>重置持仓</button>
             <button type="button" class="btn btn-secondary" id="openManualSyncPopBtn">校准持仓与现金</button>
 
             <div class="popconfirm" id="manualSavePopBox">
@@ -78,6 +85,21 @@ export class HoldingsLedger {
         </div>
       </div>
     `;
+
+    const triggerReset = async () => {
+      if (isPrivacyHidden() || !this.isDirty()) return;
+      const btmBtn = document.getElementById('resetHoldingsBtn');
+      setButtonBusy(btmBtn, true, '重置中...');
+      this.restoreSavedHoldingsToInputs();
+      if (this.onResetHoldings) {
+        await this.onResetHoldings();
+      }
+      setButtonBusy(btmBtn, false);
+      this.syncDirtyUi();
+    };
+
+    document.getElementById('resetHoldingsBtn').addEventListener('click', triggerReset);
+    document.getElementById('topResetHoldingsBtn').addEventListener('click', triggerReset);
 
     document.getElementById('planBtn').addEventListener('click', async () => {
       if (!this.onComputePlan) return;
@@ -118,7 +140,81 @@ export class HoldingsLedger {
   }
 
   setSavedStamp(text) {
-    document.getElementById('savedStamp').textContent = text;
+    this.savedStampLabel = text;
+    this.syncDirtyUi();
+  }
+
+  isDirty() {
+    if (!this.specs || this.specs.length === 0) return false;
+    return this.specs.some(sp => {
+      const cur = this.actualHoldings[sp.code] || 0;
+      const sv = this.savedHoldings[sp.code] || 0;
+      return cur !== sv;
+    });
+  }
+
+  restoreSavedHoldingsToInputs() {
+    this.actualHoldings = { ...this.savedHoldings };
+    this.specs.forEach(sp => {
+      const sh = this.savedHoldings[sp.code] || 0;
+      const el = document.getElementById('sh_' + sp.code);
+      if (el && !isPrivacyHidden()) {
+        el.value = sh;
+      }
+      this.applyRowVisual(sp.code, sh);
+    });
+    this.syncDirtyUi();
+  }
+
+  applyRowVisual(code, sh) {
+    const masked = isPrivacyHidden();
+    const savedSh = this.savedHoldings[code] || 0;
+    const isModified = sh !== savedSh;
+    const isHeld = sh > 0;
+    const p = (this.quotes[code] && this.quotes[code].price) || 0;
+
+    const rowEl = document.getElementById('row_' + code);
+    if (rowEl) rowEl.className = 'etf-item-row ' + ((isHeld || isModified) ? 'is-held' : 'is-empty');
+
+    const badgeEl = document.getElementById('badge_' + code);
+    if (badgeEl) {
+      if (isModified) {
+        badgeEl.className = 'held-badge is-draft';
+        badgeEl.textContent = '试算中';
+        badgeEl.style.display = 'inline-block';
+      } else if (savedSh > 0) {
+        badgeEl.className = 'held-badge';
+        badgeEl.textContent = '持仓中';
+        badgeEl.style.display = 'inline-block';
+      } else {
+        badgeEl.style.display = 'none';
+      }
+    }
+
+    const lotsEl = document.getElementById('lots_' + code);
+    if (lotsEl) lotsEl.textContent = masked ? '**' : String(Math.floor(sh / 100));
+    animateNumber(document.getElementById('mval_' + code), sh * p, v => fmtMoney3(v, false), 240);
+  }
+
+  syncDirtyUi() {
+    const dirty = this.isDirty();
+    const masked = isPrivacyHidden();
+    const barEl = document.getElementById('savedStamp');
+    const txtEl = document.getElementById('savedStampText');
+    const topBtn = document.getElementById('topResetHoldingsBtn');
+    const btmBtn = document.getElementById('resetHoldingsBtn');
+
+    if (barEl) barEl.classList.toggle('is-dirty', dirty);
+    if (txtEl) {
+      txtEl.textContent = dirty ? '当前为试算股数（未改账本）' : this.savedStampLabel;
+    }
+    if (topBtn) {
+      topBtn.style.display = (dirty && !masked) ? 'inline-flex' : 'none';
+    }
+    if (btmBtn) {
+      btmBtn.disabled = !dirty || masked;
+      btmBtn.classList.toggle('is-dirty-btn', dirty && !masked);
+    }
   }
 
   setCashInputs(availableCash, lockedCash = 0) {
@@ -142,9 +238,14 @@ export class HoldingsLedger {
     }
   }
 
-  updateHoldings(specs, holdings, quotes) {
+  updateHoldings(specs, holdings, quotes, savedHoldings = null) {
     this.specs = specs;
     this.quotes = quotes;
+    if (savedHoldings !== null) {
+      this.savedHoldings = { ...savedHoldings };
+    } else if (Object.keys(this.savedHoldings).length === 0) {
+      this.savedHoldings = { ...holdings };
+    }
     this.actualHoldings = { ...holdings };
     const masked = isPrivacyHidden();
     const box = document.getElementById('holdingsInputs');
@@ -195,16 +296,9 @@ export class HoldingsLedger {
       const q = quotes[sp.code] || { price: 0, day_change_pct: 0 };
       const p = q.price || 0;
       const chg = q.day_change_pct || 0;
-      const isHeld = sh > 0;
-
-      const rowEl = document.getElementById('row_' + sp.code);
-      if (rowEl) rowEl.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
 
       const codeWrap = document.getElementById('code_wrap_' + sp.code);
       if (codeWrap) codeWrap.innerHTML = renderCopyCodeHtml(sp.code);
-
-      const badgeEl = document.getElementById('badge_' + sp.code);
-      if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
 
       animateNumber(document.getElementById('price_' + sp.code), p, v => fmtUnitPrice(v, 3), 360);
       const chgEl = document.getElementById('chg_' + sp.code);
@@ -213,9 +307,7 @@ export class HoldingsLedger {
         chgEl.textContent = fmtPct(chg);
       }
 
-      const lotsEl = document.getElementById('lots_' + sp.code);
-      if (lotsEl) lotsEl.textContent = masked ? '**' : String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), sh * p, v => fmtMoney3(v, false), 320);
+      this.applyRowVisual(sp.code, sh);
 
       const inputEl = document.getElementById('sh_' + sp.code);
       if (inputEl) {
@@ -233,12 +325,15 @@ export class HoldingsLedger {
           }
         }
       }
+      const rowEl = document.getElementById('row_' + sp.code);
       if (rowEl) {
         rowEl.querySelectorAll('[data-step-code]').forEach(b => {
           b.disabled = masked;
         });
       }
     });
+
+    this.syncDirtyUi();
   }
 
   stepShares(code, delta) {
@@ -258,22 +353,15 @@ export class HoldingsLedger {
       const v = parseInt(el ? el.value : '0', 10);
       const sh = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
       this.actualHoldings[sp.code] = sh;
-      const p = (this.quotes[sp.code] && this.quotes[sp.code].price) || 0;
-      const isHeld = sh > 0;
-      const rowEl = document.getElementById('row_' + sp.code);
-      if (rowEl) rowEl.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
-      const badgeEl = document.getElementById('badge_' + sp.code);
-      if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
-      const lotsEl = document.getElementById('lots_' + sp.code);
-      if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), sh * p, v => fmtMoney3(v, false), 240);
+      this.applyRowVisual(sp.code, sh);
     });
+    this.syncDirtyUi();
   }
 
   refreshPrivacyState() {
     this.setCashInputs(this.actualAvailableCash, this.lockedCash);
     if (this.specs.length > 0) {
-      this.updateHoldings(this.specs, { ...this.actualHoldings }, this.quotes);
+      this.updateHoldings(this.specs, { ...this.actualHoldings }, this.quotes, this.savedHoldings);
     }
   }
 

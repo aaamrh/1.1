@@ -204,7 +204,7 @@ export class OrderPanel {
     if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY' || order.status === 'WITHDRAW_CASH_ONLY') leadTone = 'buy';
 
     const driftChip = (order.status === 'HOLD_NO_ACTION' && order.drift_pct > 0)
-      ? `仓位差 ${(order.drift_pct * 100).toFixed(1)}% / 10%`
+      ? `比例误差 ${(order.drift_pct * 100).toFixed(1)}%（满10%才调仓）`
       : '';
 
     html += renderOrderLeadHtml(leadTone, displayHeadline, driftChip, hasBelow, e0);
