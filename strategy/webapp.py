@@ -159,6 +159,11 @@ INDEX_HTML = """<!DOCTYPE html>
     font-variant-numeric: tabular-nums;
     user-select: none;
   }
+  @media (min-width: 861px) {
+    .hero-header {
+      padding-right: 216px;
+    }
+  }
   @media (max-width: 860px) {
     .hud-pill {
       position: static;
@@ -251,47 +256,73 @@ INDEX_HTML = """<!DOCTYPE html>
     animation: spin360 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
   }
 
-  /* Uiverse (alexruix/white-cat-50) 弹跳变形几何方块 + 地面呼吸投影 Loader */
-  .uiverse-cube-badge {
+  /* 单一状态反馈浮层：合并 Uiverse 弹跳方块加载态与完成提示态，杜绝双框重叠 */
+  .notice-pop {
     position: fixed;
-    top: 66px;
-    right: 24px;
-    z-index: 95;
-    display: flex;
+    top: 64px;
+    right: 22px;
+    z-index: 100;
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
+    min-height: 44px;
     background: var(--paper);
+    color: var(--ink);
     border: 2px solid var(--ink);
     border-radius: 12px;
-    padding: 10px 16px 12px 14px;
+    padding: 9px 16px 10px 14px;
     box-shadow: 4px 4px 0px var(--ink);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transform: translateY(-8px) scale(0.94);
-    transition-property: opacity, transform, visibility;
+    transform: translateY(-8px) scale(0.95);
+    transition-property: opacity, transform, visibility, background-color, color, box-shadow;
     transition-duration: 180ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
-  body.is-busy .uiverse-cube-badge {
+  .notice-pop.visible {
     opacity: 1;
     visibility: visible;
     transform: translateY(0) scale(1);
   }
+  .notice-pop.is-toast {
+    background: var(--ink);
+    color: #FFFFFF;
+    box-shadow: 4px 4px 0px var(--coral);
+    padding: 9px 16px 9px 13px;
+  }
   .uiv-cube {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     position: relative;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
     flex-shrink: 0;
+  }
+  .notice-pop.is-toast .uiv-cube {
+    display: none;
+  }
+  .notice-done-dot {
+    display: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #27C93F;
+    border: 1.5px solid #FFFFFF;
+    color: var(--ink);
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .notice-pop.is-toast .notice-done-dot {
+    display: inline-flex;
   }
   .uiv-cube::before {
     content: "";
-    width: 20px;
+    width: 18px;
     height: 4px;
     background: rgba(26, 26, 26, 0.24);
     position: absolute;
-    top: 25px;
+    top: 23px;
     left: 0;
     border-radius: 50%;
     animation: uivShadow 0.5s linear infinite;
@@ -312,7 +343,8 @@ INDEX_HTML = """<!DOCTYPE html>
   .uiv-text {
     font-size: 13px;
     font-weight: 800;
-    color: var(--ink);
+    color: inherit;
+    white-space: nowrap;
   }
 
   /* 首屏加载遮罩 (同款大号 Uiverse 弹跳变形方块) */
@@ -862,34 +894,6 @@ INDEX_HTML = """<!DOCTYPE html>
   .btn-mini-cancel { background: var(--paper); color: var(--ink); }
   .btn-mini-ok { background: var(--coral); color: #FFFFFF; }
 
-  /* 弹性滑入与淡出的轻提示 Toast */
-  .toast-pill {
-    position: fixed;
-    top: 66px;
-    right: 24px;
-    background: var(--ink);
-    color: #FFFFFF;
-    border: 2px solid var(--ink);
-    border-radius: 999px;
-    padding: 9px 18px;
-    font-size: 14px;
-    font-weight: 800;
-    box-shadow: 4px 4px 0px var(--coral);
-    z-index: 100;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transform: translateY(-10px) scale(0.95);
-    transition-property: opacity, transform, visibility;
-    transition-duration: 200ms;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .toast-pill.show {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0) scale(1);
-  }
-
   /* 底部单窗口切换标签与面板过渡 */
   .tab-switch {
     display: inline-flex;
@@ -967,13 +971,16 @@ INDEX_HTML = """<!DOCTYPE html>
   <div class="uiv-text" style="margin-top:12px;">正在同步行情与持仓账本...</div>
 </div>
 
-<!-- 刷新与核算时的右上角 Uiverse 弹跳变形方块悬浮徽章 -->
-<div class="uiverse-cube-badge" id="busyBadge" aria-hidden="true">
+<!-- 单一一体化右上角反馈浮层（加载态与完成提示态共用同一节点，永不重叠） -->
+<div class="notice-pop" id="noticeBox" aria-live="polite">
   <div class="uiv-cube"></div>
-  <span class="uiv-text" id="busyText">正在更新最新报价...</span>
+  <span class="notice-done-dot">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+  </span>
+  <span class="uiv-text" id="noticeText">正在更新最新报价...</span>
 </div>
-
-<div class="toast-pill" id="toastBox">操作已完成</div>
 
 <div class="wrap">
   <div class="hero-header">
@@ -996,9 +1003,11 @@ INDEX_HTML = """<!DOCTYPE html>
         <span id="countdownText">60s</span>
       </button>
       <button type="button" class="hud-refresh-btn" id="refreshBtn" onclick="manualRefreshQuotes()" title="立即刷新最新价格">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-          <polyline points="21 3 21 9 15 9"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-15.36-6.36L3 8"/>
+          <polyline points="3 3 3 8 8 8"/>
+          <path d="M3 12a9 9 0 0 0 15.36 6.36L21 16"/>
+          <polyline points="16 16 21 16 21 21"/>
         </svg>
       </button>
     </div>
@@ -1190,10 +1199,22 @@ function waitMs(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function setLoadingState(active, labelText = '正在更新最新报价...') {
+function setLoadingState(active, labelText = '正在更新最新报价...', keepForToast = false) {
   isBusy = active;
-  document.getElementById('busyText').textContent = labelText;
   document.body.classList.toggle('is-busy', active);
+  const box = document.getElementById('noticeBox');
+  const txt = document.getElementById('noticeText');
+  if (active) {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    txt.textContent = labelText;
+    box.classList.remove('is-toast');
+    box.classList.add('visible');
+  } else if (!keepForToast) {
+    box.classList.remove('visible', 'is-toast');
+  }
 }
 
 /* 数字平滑滚动跳动切换引擎 */
@@ -1249,11 +1270,17 @@ function switchTab(which) {
 }
 
 function showToast(msg) {
-  const el = document.getElementById('toastBox');
-  el.textContent = msg;
-  el.classList.add('show');
+  const box = document.getElementById('noticeBox');
+  const txt = document.getElementById('noticeText');
+  txt.textContent = msg;
+  box.classList.add('is-toast', 'visible');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2600);
+  toastTimer = setTimeout(() => {
+    if (!isBusy) {
+      box.classList.remove('visible', 'is-toast');
+    }
+    toastTimer = null;
+  }, 2200);
 }
 
 function fmtMoney(val, signed = false) {
@@ -1660,7 +1687,7 @@ async function confirmCostPrice() {
   const respData = await res.json();
   savedPortfolio = respData.portfolio;
   closeCostPop();
-  setLoadingState(false);
+  setLoadingState(false, '', true);
   showToast(respData.git_sync ? respData.git_sync.message : '成本单价已更新');
   await computePlan(false);
 }
@@ -1688,7 +1715,7 @@ async function confirmBaseInvested() {
   savedPortfolio = respData.portfolio;
   document.getElementById('addedCapInput').value = 0;
   closeBasePop();
-  setLoadingState(false);
+  setLoadingState(false, '', true);
   showToast(respData.git_sync ? respData.git_sync.message : '累计投入总本金已校准');
   await computePlan(false);
 }
@@ -1752,7 +1779,7 @@ async function manualRefreshQuotes(silent = false) {
   savedPortfolio = data.portfolio;
   renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
   renderOrder(data.order, savedPortfolio.history, false);
-  setLoadingState(false);
+  setLoadingState(false, '', !silent);
   if (!silent) showToast('已刷新盘口最新价格与盈亏');
 }
 
@@ -1784,7 +1811,7 @@ async function saveManualInputs() {
   const syncNote = respData.git_sync ? respData.git_sync.message : '本地已保存';
   document.getElementById('savedStamp').textContent =
     `${syncNote}（时间：${savedPortfolio.updated_at}）`;
-  setLoadingState(false);
+  setLoadingState(false, '', true);
   showToast(syncNote);
   await computePlan(false);
 }
@@ -1824,7 +1851,7 @@ async function confirmSaveProjected() {
   document.getElementById('savedStamp').textContent =
     `${syncNote}（时间：${savedPortfolio.updated_at}）`;
   renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
-  setLoadingState(false);
+  setLoadingState(false, '', true);
   showToast(syncNote);
   await computePlan(false);
 }
