@@ -1,10 +1,14 @@
+import csv
+from dataclasses import dataclass
 import datetime
 import json
 import os
+import urllib.request
 import akshare as ak
 from akshare.utils import http
 import numpy as np
 import pandas as pd
+from strategy.config import AssetSpec
 
 DEFAULT_CACHE_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -163,3 +167,53 @@ def load_dataset_20yr(cache_dir: str = DEFAULT_CACHE_DIR) -> pd.DataFrame:
         },
         index=all_dates,
     )
+
+
+@dataclass(frozen=True)
+class QuoteItem:
+    code: str
+    name: str
+    price: float
+    prev_close: float
+    day_change_pct: float
+    quote_time: str
+
+
+def fetch_live_quotes(specs: tuple[AssetSpec, ...]) -> dict[str, QuoteItem]:
+    symbols = ",".join(f"{s.exchange_prefix}{s.code}" for s in specs)
+    req = urllib.request.Request(
+        f"https://hq.sinajs.cn/list={symbols}",
+        headers={"Referer": "https://finance.sina.com.cn"},
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        raw_text = resp.read().decode("gbk")
+
+    spec_by_sym = {f"{s.exchange_prefix}{s.code}": s for s in specs}
+    result: dict[str, QuoteItem] = {}
+    for line in raw_text.splitlines():
+        line_s = line.strip()
+        if not line_s or "=" not in line_s or '"' not in line_s:
+            continue
+        lhs, rhs = line_s.split("=", 1)
+        sym = lhs.replace("var hq_str_", "").strip()
+        if sym not in spec_by_sym:
+            continue
+        spec = spec_by_sym[sym]
+        quoted = rhs.strip().rstrip(";").strip('"')
+        fields = next(csv.reader([quoted]))
+        prev_c = float(fields[2]) if len(fields) > 2 and fields[2] else 0.0
+        curr_p = float(fields[3]) if len(fields) > 3 and fields[3] else 0.0
+        eff_p = curr_p if curr_p > 0.0 else prev_c
+        chg_pct = (eff_p - prev_c) / prev_c if prev_c > 0.0 else 0.0
+        q_date = fields[30] if len(fields) > 30 else ""
+        q_time = fields[31] if len(fields) > 31 else ""
+        stamp = f"{q_date} {q_time}".strip()
+        result[spec.code] = QuoteItem(
+            code=spec.code,
+            name=spec.name,
+            price=eff_p,
+            prev_close=prev_c if prev_c > 0.0 else eff_p,
+            day_change_pct=chg_pct,
+            quote_time=stamp,
+        )
+    return result

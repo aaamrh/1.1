@@ -4,12 +4,12 @@ import json
 import threading
 import webbrowser
 from strategy.config import STRATEGY_REGISTRY, StrategyConfig
-from strategy.data import DEFAULT_CACHE_DIR, load_dataset_20yr
+from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, load_dataset_20yr
 from strategy.engine import BacktestResult, evaluate_period, run_backtest
 from strategy.portfolio import (
     DEFAULT_PORTFOLIO_PATH,
     build_rebalance_order,
-    fetch_latest_prices,
+    fetch_quotes_with_cache_backup,
     list_all_specs,
     load_portfolio,
     save_portfolio,
@@ -20,365 +20,814 @@ INDEX_HTML = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>A股场内ETF策略月度操作台</title>
+<title>A股场内ETF策略操作台</title>
 <style>
   :root {
-    --bg: #f4f6f9;
-    --card: #ffffff;
-    --text: #1e293b;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --primary: #1d4ed8;
-    --primary-hover: #1e40af;
-    --sell-bg: #fef2f2;
-    --sell-border: #fca5a5;
-    --sell-text: #b91c1c;
-    --buy-bg: #eff6ff;
-    --buy-border: #93c5fd;
-    --buy-text: #1d4ed8;
-    --ok-bg: #ecfdf5;
-    --ok-border: #6ee7b7;
-    --ok-text: #047857;
-    --warn-bg: #fffbeb;
-    --warn-border: #fcd34d;
-    --warn-text: #b45309;
+    --bg-cream: #F5EFE6;
+    --dot-color: #D6CEC2;
+    --ink: #1A1A1A;
+    --paper: #FFFFFF;
+    --paper-soft: #FAF7F2;
+    --coral: #F04E37;
+    --coral-soft: #FFF0ED;
+    --cobalt: #2546F0;
+    --cobalt-hover: #1B36C9;
+    --cobalt-soft: #EEF2FF;
+    --mint: #1E9E63;
+    --mint-soft: #E9FBF2;
+    --purple: #7356DF;
+    --amber: #F5C242;
+    --amber-soft: #FFF8E1;
+    --muted: #5C5852;
+    --border-w: 2px;
+    --shadow-md: 4px 4px 0px #1A1A1A;
+    --shadow-sm: 3px 3px 0px #1A1A1A;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
-    background: var(--bg);
-    color: var(--text);
+    background-color: var(--bg-cream);
+    background-image: radial-gradient(var(--dot-color) 1.35px, transparent 1.35px);
+    background-size: 20px 20px;
+    color: var(--ink);
     line-height: 1.5;
   }
   .wrap {
-    max-width: 1120px;
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 20px 16px 48px;
+    padding: 24px 18px 56px;
   }
-  .topbar {
+  .hero-header {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    background: var(--card);
-    padding: 16px 20px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    margin-bottom: 16px;
-  }
-  .topbar h1 {
-    margin: 0;
-    font-size: 20px;
-  }
-  .topbar-meta {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: 420px 1fr;
+    align-items: flex-end;
     gap: 16px;
-    align-items: start;
+    margin-bottom: 22px;
   }
-  @media (max-width: 900px) {
-    .grid { grid-template-columns: 1fr; }
+  .eyebrow-pill {
+    display: inline-block;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 11px;
+    border-radius: 7px;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
   }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 16px;
-  }
-  .card h2 {
-    margin: 0 0 14px;
-    font-size: 17px;
-  }
-  .sub-hint {
-    font-size: 13px;
-    color: var(--muted);
-    margin-bottom: 14px;
-  }
-  .holding-item {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    margin-bottom: 10px;
-    background: #fafbfc;
-  }
-  .holding-head {
+  .hero-title-row {
     display: flex;
-    justify-content: space-between;
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 6px;
-  }
-  .price-tag {
-    font-weight: 400;
-    color: var(--muted);
-    font-size: 13px;
-  }
-  .input-row {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
   }
-  input[type="number"] {
-    width: 150px;
-    padding: 8px 10px;
-    font-size: 15px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    font-weight: 600;
+  .hero-title {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
   }
-  .calc-meta {
+  .hero-title .accent {
+    color: var(--coral);
+  }
+  .badge-purple {
+    display: inline-block;
+    background: var(--purple);
+    color: #FFFFFF;
     font-size: 13px;
-    color: var(--muted);
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: 7px;
+    border: 1.5px solid var(--ink);
+    box-shadow: 2px 2px 0px var(--ink);
   }
-  .cash-box {
-    padding: 12px;
-    border: 1px solid #bfdbfe;
-    background: #eff6ff;
-    border-radius: 8px;
-    margin: 14px 0;
-  }
-  .cash-box label {
-    display: block;
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 6px;
-  }
-  .cash-box input[type="number"] {
-    width: 100%;
-  }
-  .summary-strip {
+  .refresh-cluster {
     display: flex;
-    justify-content: space-between;
-    padding: 10px 12px;
-    background: #f1f5f9;
-    border-radius: 8px;
-    font-size: 14px;
-    margin-bottom: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
   }
-  .summary-strip strong {
-    font-size: 16px;
-    color: var(--primary);
+  .quote-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--paper);
+    border: var(--border-w) solid var(--ink);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 2px 2px 0px var(--ink);
+  }
+  .live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #27C93F;
+    border: 1.5px solid var(--ink);
+  }
+  .auto-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--paper);
+    border: var(--border-w) solid var(--ink);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    box-shadow: 2px 2px 0px var(--ink);
+  }
+  .auto-toggle input {
+    accent-color: var(--cobalt);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
   }
   .btn {
     cursor: pointer;
-    border: none;
-    border-radius: 8px;
-    padding: 11px 16px;
-    font-size: 15px;
-    font-weight: 600;
-    transition: background 0.15s;
+    font-family: inherit;
+    border: var(--border-w) solid var(--ink);
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.12s ease;
   }
-  .btn-primary {
+  .btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0px var(--ink);
+  }
+  .btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0px var(--ink);
+  }
+  .btn-white {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .btn-cobalt {
     width: 100%;
-    background: var(--primary);
-    color: #fff;
-  }
-  .btn-primary:hover { background: var(--primary-hover); }
-  .btn-secondary {
-    background: #e2e8f0;
-    color: var(--text);
-    font-size: 13px;
-    padding: 7px 12px;
-  }
-  .btn-secondary:hover { background: #cbd5e1; }
-  .btn-save {
-    background: #059669;
-    color: #fff;
-  }
-  .btn-save:hover { background: #047857; }
-  .banner {
-    padding: 14px 16px;
-    border-radius: 10px;
+    background: var(--cobalt);
+    color: #FFFFFF;
     font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 16px;
-    border: 1px solid var(--line);
+    padding: 12px 18px;
+    box-shadow: var(--shadow-md);
   }
-  .banner-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
-  .banner-buy { background: var(--buy-bg); border-color: var(--buy-border); color: var(--buy-text); }
-  .banner-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
-  .step-box {
-    border-radius: 10px;
-    padding: 14px 16px;
-    margin-bottom: 14px;
-    border: 1px solid var(--line);
+  .btn-cobalt:hover { background: var(--cobalt-hover); }
+  .btn-ink {
+    background: var(--ink);
+    color: #FFFFFF;
+    border-radius: 999px;
+    padding: 7px 15px;
+    font-size: 13px;
   }
-  .step-sell { background: var(--sell-bg); border-color: var(--sell-border); }
-  .step-buy { background: var(--buy-bg); border-color: var(--buy-border); }
-  .step-alert { background: var(--warn-bg); border-color: var(--warn-border); }
-  .step-title {
-    font-weight: 700;
-    font-size: 15px;
-    margin-bottom: 8px;
+  .btn-coral {
+    background: var(--coral);
+    color: #FFFFFF;
+    padding: 8px 16px;
   }
-  .step-sell .step-title { color: var(--sell-text); }
-  .step-buy .step-title { color: var(--buy-text); }
-  .step-alert .step-title { color: var(--warn-text); }
-  .order-line {
+
+  /* 顶部4格盈亏看板 */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 960px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 540px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+  .kpi-card {
+    position: relative;
+    background: var(--paper);
+    border: var(--border-w) solid var(--ink);
+    border-radius: 14px;
+    padding: 15px 17px;
+    box-shadow: var(--shadow-md);
+  }
+  .kpi-label {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 8px 10px;
-    background: rgba(255,255,255,0.85);
-    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
     margin-bottom: 6px;
+  }
+  .kpi-value {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: -0.3px;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .pnl-up { color: var(--coral); }
+  .pnl-down { color: var(--mint); }
+  .pnl-flat { color: var(--ink); }
+
+  /* 复古描边桌面窗口容器 */
+  .win-box {
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+    border-radius: 16px;
+    box-shadow: 5px 5px 0px var(--ink);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .win-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 14px;
+    background: #EFEAE1;
+    border-bottom: 2px solid var(--ink);
+  }
+  .win-dots {
+    display: flex;
+    gap: 7px;
+  }
+  .win-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+  }
+  .dot-r { background: #FF5F56; }
+  .dot-y { background: #FFBD2E; }
+  .dot-g { background: #27C93F; }
+  .win-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .win-square {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: var(--cobalt);
+    border: 1.5px solid var(--ink);
+  }
+  .win-body {
+    padding: 18px;
+  }
+  .win-body-grid {
+    padding: 18px;
+    background-color: #FFFFFF;
+    background-image:
+      linear-gradient(to right, rgba(214,206,194,0.28) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(214,206,194,0.28) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 435px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* 左侧持仓条目横条卡片 */
+  .hint-bar {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    background: var(--paper-soft);
+    border: 1.5px dashed #BDB4A7;
+    border-radius: 9px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+  }
+  .etf-row-card {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 11px;
+    padding: 11px 13px;
+    margin-bottom: 10px;
+    transition: background 0.12s;
+  }
+  .etf-row-card:focus-within {
+    background: var(--cobalt-soft);
+  }
+  .etf-row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 7px;
+  }
+  .etf-identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
     font-size: 15px;
   }
-  .order-qty {
-    font-weight: 700;
-    font-size: 16px;
+  .role-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    flex-shrink: 0;
   }
-  .save-bar {
+  .chg-pill {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1.5px solid var(--ink);
+  }
+  .chg-up { background: var(--coral-soft); color: var(--coral); }
+  .chg-down { background: var(--mint-soft); color: var(--mint); }
+  .chg-flat { background: #F1EFEA; color: var(--muted); }
+
+  .etf-input-line {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 14px 16px;
-    background: #f8fafc;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    margin-top: 14px;
   }
+  input[type="number"] {
+    font-family: inherit;
+    width: 145px;
+    padding: 7px 10px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+    background: #FFFFFF;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    outline: none;
+  }
+  input[type="number"]:focus {
+    box-shadow: 2px 2px 0px var(--cobalt);
+  }
+  .lot-meta {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .cash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .cash-field {
+    background: var(--paper-soft);
+    border: 2px solid var(--ink);
+    border-radius: 11px;
+    padding: 10px 12px;
+  }
+  .cash-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .cash-field input[type="number"] {
+    width: 100%;
+  }
+
+  /* 右侧结论与步骤卡片 */
+  .status-banner {
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 13px 16px;
+    font-size: 16px;
+    font-weight: 900;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 16px;
+  }
+  .status-ok { background: var(--mint-soft); color: #096B3E; }
+  .status-buy { background: var(--cobalt-soft); color: #1934B8; }
+  .status-warn { background: var(--amber-soft); color: #8C5800; }
+
+  .step-card {
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .step-sell { background: var(--coral-soft); }
+  .step-buy { background: var(--cobalt-soft); }
+  .step-alert { background: var(--amber-soft); }
+  .step-head {
+    display: inline-block;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+  }
+  .step-sell .step-head { background: var(--coral); }
+  .step-buy .step-head { background: var(--cobalt); }
+  .step-alert .step-head { background: #D97706; }
+
+  .action-item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 9px;
+    padding: 9px 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .action-qty {
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  .commit-footer {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-top: 16px;
+  }
+
+  /* 参考图同款 Popconfirm 气泡确认框 (就在按钮旁边问，鼠标不用挪窝) */
+  .popconfirm {
+    display: none;
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 300px;
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 5px 5px 0px var(--ink);
+    z-index: 50;
+  }
+  .popconfirm.open { display: block; }
+  .popconfirm-title {
+    font-size: 14px;
+    font-weight: 900;
+    margin-bottom: 8px;
+  }
+  .popconfirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .btn-mini {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 5px 12px;
+    border-radius: 7px;
+    border: 2px solid var(--ink);
+    box-shadow: 2px 2px 0px var(--ink);
+  }
+  .btn-mini-cancel { background: var(--paper); color: var(--ink); }
+  .btn-mini-ok { background: var(--coral); color: #FFFFFF; }
+
+  /* 轻提示 Toast */
+  .toast-pill {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    display: none;
+    background: var(--ink);
+    color: #FFFFFF;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 4px 4px 0px var(--coral);
+    z-index: 100;
+  }
+
+  /* 对照表格 */
   table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 13px;
   }
   th, td {
-    padding: 9px 8px;
-    border-bottom: 1px solid var(--line);
+    padding: 10px 9px;
+    border-bottom: 1.5px solid #E5DEC9;
     text-align: right;
+    font-weight: 700;
   }
   th:first-child, td:first-child,
   th:nth-child(2), td:nth-child(2) { text-align: left; }
-  th { background: #f8fafc; color: var(--muted); font-weight: 600; }
-  .toast {
-    display: none;
-    padding: 8px 14px;
-    border-radius: 6px;
-    background: #059669;
-    color: #fff;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .metrics-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    font-size: 13px;
+  th {
+    background: var(--paper-soft);
     color: var(--muted);
+    font-weight: 800;
+    border-bottom: 2px solid var(--ink);
+  }
+  tr:last-child td { border-bottom: none; }
+  .tiny-link {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--cobalt);
+    text-decoration: underline;
+    background: none;
+    border: none;
+    font-weight: 800;
+    padding: 0;
   }
 </style>
 </head>
 <body>
+<div class="toast-pill" id="toastBox">操作已完成</div>
+
 <div class="wrap">
-  <div class="topbar">
+  <div class="hero-header">
     <div>
-      <h1>A股场内ETF策略月度操作台 (<span id="verText">v1.0</span>)</h1>
-      <div class="metrics-bar" id="metricsBar">正在加载20年回测基准数据...</div>
+      <div class="eyebrow-pill">策略 <span id="verText">v1.0</span> · 免印花税场内组合</div>
+      <div class="hero-title-row">
+        <h1 class="hero-title">A股ETF<span class="accent">盈亏与月度操作台</span></h1>
+        <span class="badge-purple" id="metricsBadge">加载20年基准数据...</span>
+      </div>
     </div>
-    <div class="topbar-meta">
-      <span>最新行情日期：<strong id="asOfDate">--</strong></span>
-      <button class="btn btn-secondary" onclick="refreshMarket()">刷新最新收盘行情</button>
-      <span class="toast" id="toastBox">已保存</span>
+
+    <div class="refresh-cluster">
+      <div class="quote-clock">
+        <span class="live-dot"></span>
+        <span>最新报价：<strong id="quoteClockText">--</strong></span>
+      </div>
+      <label class="auto-toggle" title="交易日开盘时段每60秒自动拉取盘口最新成交价">
+        <input type="checkbox" id="autoRefreshChk" checked onchange="toggleAutoRefresh()">
+        <span>1分钟自动刷新 (<span id="countdownText">60s</span>)</span>
+      </label>
+      <button class="btn btn-white" onclick="manualRefreshQuotes()">立即刷新最新价格</button>
     </div>
   </div>
 
-  <div class="grid">
-    <div class="card">
-      <h2>1. 当前账户持仓与可用资金</h2>
-      <div class="sub-hint" id="savedStamp">首次建仓请保持股数为 0，直接在下方填入准备投入的现金总额。</div>
-      <div id="holdingsInputs"></div>
-
-      <div class="cash-box">
-        <label for="cashInput">账户可用现金 + 本月新转入工资（元）</label>
-        <input type="number" id="cashInput" min="0" step="100" value="0" oninput="updateLiveSummary()">
+  <!-- 顶部4格账户总盈亏看板 -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">
+        <span>账户当前总资产</span>
+        <span>市值 + 现金</span>
       </div>
+      <div class="kpi-value" id="kpiTotalAssets">¥0</div>
+      <div class="kpi-sub" id="kpiAssetBreakdown">持仓市值 ¥0 · 可用资金 ¥0</div>
+    </div>
 
-      <div class="summary-strip">
-        <span>账户总资产（持仓市值 + 可用现金）</span>
-        <strong id="liveTotalCap">0 元</strong>
+    <div class="kpi-card">
+      <div class="kpi-label">
+        <span>累计投入总本金</span>
+        <button class="tiny-link" onclick="toggleBasePop()">校准本金</button>
       </div>
+      <div class="kpi-value" id="kpiNetInvested">¥0</div>
+      <div class="kpi-sub">新转入工资自动累加，不混淆盈亏</div>
 
-      <button class="btn btn-primary" onclick="computePlan()">生成本月买卖操作单</button>
-      <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
-        <span class="calc-meta">每月最后一个交易日 15:05 收盘后核查一次</span>
-        <button class="btn btn-secondary" onclick="saveManualInputs()">仅保存左侧输入</button>
+      <!-- 校准本金 Popconfirm 气泡框 -->
+      <div class="popconfirm" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
+        <div class="popconfirm-title">校准历史累计投入本金（元）</div>
+        <input type="number" id="overrideInvestedInput" min="0" step="100" style="width:100%;">
+        <div class="popconfirm-actions">
+          <button class="btn-mini btn-mini-cancel" onclick="closeBasePop()">取消</button>
+          <button class="btn-mini btn-mini-ok" onclick="confirmBaseInvested()">确定保存</button>
+        </div>
       </div>
     </div>
 
-    <div>
-      <div class="card">
-        <h2>2. 本月执行结论与下单步骤</h2>
-        <div id="planResultBox">
-          <div class="sub-hint">请在左侧填入金额或股数后点击“生成本月买卖操作单”。</div>
-        </div>
+    <div class="kpi-card">
+      <div class="kpi-label">
+        <span>累计净收益 / 亏损</span>
+        <span id="kpiTotalPctBadge">0.00%</span>
       </div>
+      <div class="kpi-value pnl-flat" id="kpiTotalPnl">¥0</div>
+      <div class="kpi-sub" id="kpiSinceLast">较上次保存变动：¥0</div>
+    </div>
 
-      <div class="card">
-        <h2>3. 四只ETF调整前后对照表</h2>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>代码</th>
-                <th>名称</th>
-                <th>最新单价</th>
-                <th>现有股数</th>
-                <th>现有占比</th>
-                <th>目标占比</th>
-                <th>调整后股数</th>
-                <th>股数变动</th>
-              </tr>
-            </thead>
-            <tbody id="compareTableBody"></tbody>
-          </table>
+    <div class="kpi-card">
+      <div class="kpi-label">
+        <span>今日盘中浮动盈亏</span>
+        <span id="kpiTodayPctBadge">0.00%</span>
+      </div>
+      <div class="kpi-value pnl-flat" id="kpiTodayPnl">¥0</div>
+      <div class="kpi-sub">对比昨日收盘市值涨跌</div>
+    </div>
+  </div>
+
+  <!-- 主双栏操作窗口 -->
+  <div class="main-grid">
+    <div class="win-box">
+      <div class="win-bar">
+        <div class="win-dots">
+          <span class="win-dot dot-r"></span>
+          <span class="win-dot dot-y"></span>
+          <span class="win-dot dot-g"></span>
+        </div>
+        <span class="win-title">我的持仓股数与资金账本</span>
+        <span class="win-square"></span>
+      </div>
+      <div class="win-body">
+        <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“本月新增转入本金”填入投入金额即可。</div>
+        <div id="holdingsInputs"></div>
+
+        <div class="cash-grid">
+          <div class="cash-field">
+            <label for="cashInput">账上原有剩余现金（元）</label>
+            <input type="number" id="cashInput" min="0" step="100" value="0" oninput="onFormEdited()">
+          </div>
+          <div class="cash-field" style="background:#EEF2FF;">
+            <label for="addedCapInput">本月新增转入本金/工资（元）</label>
+            <input type="number" id="addedCapInput" step="100" value="0" oninput="onFormEdited()">
+          </div>
+        </div>
+
+        <button class="btn btn-cobalt" onclick="computePlan()">生成本月买卖操作单</button>
+
+        <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; font-weight:700; color:var(--muted);">月末收盘后核查 · 次一交易日下单</span>
+          <button class="btn btn-ink" onclick="saveManualInputs()">仅保存当前输入</button>
         </div>
       </div>
+    </div>
+
+    <div class="win-box">
+      <div class="win-bar">
+        <div class="win-dots">
+          <span class="win-dot dot-r"></span>
+          <span class="win-dot dot-y"></span>
+          <span class="win-dot dot-g"></span>
+        </div>
+        <span class="win-title">本月执行结论与分步操作单（信号基准日：<span id="asOfDate">--</span>）</span>
+        <span class="win-square"></span>
+      </div>
+      <div class="win-body-grid" id="planResultBox">
+        <div class="hint-bar">正在核算当前最优买卖方案...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 四只ETF持仓浮动盈亏与比例对照窗口 -->
+  <div class="win-box">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="win-dot dot-r"></span>
+        <span class="win-dot dot-y"></span>
+        <span class="win-dot dot-g"></span>
+      </div>
+      <span class="win-title">四只ETF持仓浮动盈亏与目标股数对照表</span>
+      <span class="win-square"></span>
+    </div>
+    <div class="win-body" style="overflow-x:auto; padding:12px 18px;">
+      <table>
+        <thead>
+          <tr>
+            <th>代码</th>
+            <th>场内名称</th>
+            <th>最新单价 (今日涨跌)</th>
+            <th>成本单价</th>
+            <th>单只浮动盈亏</th>
+            <th>现有股数 (占比)</th>
+            <th>目标占比</th>
+            <th>调整后股数</th>
+            <th>本次变动</th>
+          </tr>
+        </thead>
+        <tbody id="compareTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 历次保存资产与盈亏记录表 -->
+  <div class="win-box">
+    <div class="win-bar">
+      <div class="win-dots">
+        <span class="win-dot dot-r"></span>
+        <span class="win-dot dot-y"></span>
+        <span class="win-dot dot-g"></span>
+      </div>
+      <span class="win-title">历次成交保存的资产与累计盈亏记录</span>
+      <span class="win-square"></span>
+    </div>
+    <div class="win-body" style="overflow-x:auto; padding:12px 18px;">
+      <table>
+        <thead>
+          <tr>
+            <th>保存日期</th>
+            <th>说明</th>
+            <th>累计投入总本金</th>
+            <th>当时账户总资产</th>
+            <th>累计净收益 / 亏损</th>
+            <th>累计总收益率</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody"></tbody>
+      </table>
     </div>
   </div>
 </div>
 
 <script>
+const ROLE_COLORS = {
+  '512890': '#F5C242',
+  '159915': '#2546F0',
+  '518880': '#F04E37',
+  '511220': '#27C97F'
+};
+
 let appSpecs = [];
-let latestPrices = {};
-let lastProjected = null;
+let latestQuotes = {};
+let savedPortfolio = null;
+let lastOrder = null;
+let secondsLeft = 60;
+let timerHandle = null;
 
 function showToast(msg) {
   const el = document.getElementById('toastBox');
   el.textContent = msg;
-  el.style.display = 'inline-block';
-  setTimeout(() => { el.style.display = 'none'; }, 2800);
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 2600);
 }
 
-function renderHoldingsForm(specs, holdings, prices) {
+function fmtMoney(val, signed = false) {
+  const n = Math.round(val);
+  const absStr = Math.abs(n).toLocaleString();
+  if (!signed) return '¥' + (n < 0 ? '-' : '') + absStr;
+  if (n > 0) return '+¥' + absStr;
+  if (n < 0) return '-¥' + absStr;
+  return '¥0';
+}
+
+function fmtPct(ratio, signed = true) {
+  const v = (ratio * 100).toFixed(2) + '%';
+  if (!signed) return v;
+  if (ratio > 0.00005) return '+' + v;
+  return v;
+}
+
+function pnlClass(val) {
+  if (val > 0.005) return 'pnl-up';
+  if (val < -0.005) return 'pnl-down';
+  return 'pnl-flat';
+}
+
+function renderHoldingsForm(specs, holdings, quotes) {
   const box = document.getElementById('holdingsInputs');
   box.innerHTML = '';
   specs.forEach(sp => {
     const sh = holdings[sp.code] || 0;
-    const p = prices[sp.code] || 0;
-    const lotCost = Math.round(p * 100);
+    const q = quotes[sp.code] || { price: 0, day_change_pct: 0 };
+    const p = q.price || 0;
+    const chg = q.day_change_pct || 0;
+    let pillCls = 'chg-flat';
+    if (chg > 0.00005) pillCls = 'chg-up';
+    else if (chg < -0.00005) pillCls = 'chg-down';
+
+    const dotColor = ROLE_COLORS[sp.code] || '#1A1A1A';
     const div = document.createElement('div');
-    div.className = 'holding-item';
+    div.className = 'etf-row-card';
     div.innerHTML = `
-      <div class="holding-head">
-        <span>${sp.code} ${sp.name}</span>
-        <span class="price-tag">单价 ${p.toFixed(3)} 元 (1手约 ${lotCost} 元)</span>
+      <div class="etf-row-top">
+        <div class="etf-identity">
+          <span class="role-dot" style="background:${dotColor};"></span>
+          <span>${sp.code} ${sp.name}</span>
+        </div>
+        <div>
+          <span style="font-size:13px; font-weight:800; margin-right:6px;">¥${p.toFixed(3)}</span>
+          <span class="chg-pill ${pillCls}" id="chg_${sp.code}">${fmtPct(chg)}</span>
+        </div>
       </div>
-      <div class="input-row">
-        <input type="number" id="sh_${sp.code}" min="0" step="100" value="${sh}" oninput="updateLiveSummary()">
-        <span class="calc-meta" id="meta_${sp.code}">= ${Math.floor(sh/100)} 手，约 ${Math.round(sh*p)} 元</span>
+      <div class="etf-input-line">
+        <input type="number" id="sh_${sp.code}" min="0" step="100" value="${sh}" oninput="onFormEdited()">
+        <span class="lot-meta" id="meta_${sp.code}">${Math.floor(sh/100)} 手 · 市值 ¥${Math.round(sh*p).toLocaleString()}</span>
       </div>
     `;
     box.appendChild(div);
@@ -388,91 +837,143 @@ function renderHoldingsForm(specs, holdings, prices) {
 function collectFormInputs() {
   const holdings = {};
   appSpecs.forEach(sp => {
-    const v = parseInt(document.getElementById('sh_' + sp.code).value || '0', 10);
+    const el = document.getElementById('sh_' + sp.code);
+    const v = parseInt(el ? el.value : '0', 10);
     holdings[sp.code] = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
   });
-  const cashVal = parseFloat(document.getElementById('cashInput').value || '0');
-  const cash = isNaN(cashVal) || cashVal < 0 ? 0 : cashVal;
-  return { holdings, available_cash: cash };
-}
-
-function updateLiveSummary() {
-  let totalHold = 0;
-  appSpecs.forEach(sp => {
-    const raw = parseInt(document.getElementById('sh_' + sp.code).value || '0', 10);
-    const sh = isNaN(raw) || raw < 0 ? 0 : Math.floor(raw / 100) * 100;
-    const p = latestPrices[sp.code] || 0;
-    const val = sh * p;
-    totalHold += val;
-    const m = document.getElementById('meta_' + sp.code);
-    if (m) m.textContent = `= ${Math.floor(sh / 100)} 手，约 ${Math.round(val).toLocaleString()} 元`;
-  });
   const cashRaw = parseFloat(document.getElementById('cashInput').value || '0');
-  const cash = isNaN(cashRaw) || cashRaw < 0 ? 0 : cashRaw;
-  const total = totalHold + cash;
-  document.getElementById('liveTotalCap').textContent = Math.round(total).toLocaleString() + ' 元';
+  const addRaw = parseFloat(document.getElementById('addedCapInput').value || '0');
+  return {
+    holdings,
+    available_cash: isNaN(cashRaw) || cashRaw < 0 ? 0 : cashRaw,
+    added_capital: isNaN(addRaw) ? 0 : addRaw
+  };
 }
 
-function renderPlan(order) {
-  lastProjected = {
-    holdings: order.projected_holdings,
-    available_cash: order.projected_cash
-  };
+function onFormEdited() {
+  appSpecs.forEach(sp => {
+    const el = document.getElementById('sh_' + sp.code);
+    const v = parseInt(el ? el.value : '0', 10);
+    const sh = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
+    const p = (latestQuotes[sp.code] && latestQuotes[sp.code].price) || 0;
+    const m = document.getElementById('meta_' + sp.code);
+    if (m) m.textContent = `${Math.floor(sh/100)} 手 · 市值 ¥${Math.round(sh*p).toLocaleString()}`;
+  });
+}
+
+function renderKpiAndHistory(pnl, historyList) {
+  document.getElementById('quoteClockText').textContent = pnl.quote_time || '--';
+  document.getElementById('kpiTotalAssets').textContent = fmtMoney(pnl.total_assets, false);
+  document.getElementById('kpiAssetBreakdown').textContent =
+    `持仓市值 ${fmtMoney(pnl.holdings_value)} · 可用资金 ${fmtMoney(pnl.cash_total)}`;
+  document.getElementById('kpiNetInvested').textContent = fmtMoney(pnl.net_invested, false);
+
+  const totEl = document.getElementById('kpiTotalPnl');
+  totEl.textContent = fmtMoney(pnl.total_pnl, true);
+  totEl.className = 'kpi-value ' + pnlClass(pnl.total_pnl);
+  const totPctEl = document.getElementById('kpiTotalPctBadge');
+  totPctEl.textContent = fmtPct(pnl.total_pnl_pct, true);
+  totPctEl.className = pnlClass(pnl.total_pnl);
+  document.getElementById('kpiSinceLast').textContent =
+    `较上次保存变动：${fmtMoney(pnl.since_last_pnl, true)}`;
+
+  const dayEl = document.getElementById('kpiTodayPnl');
+  dayEl.textContent = fmtMoney(pnl.today_pnl, true);
+  dayEl.className = 'kpi-value ' + pnlClass(pnl.today_pnl);
+  const dayPctEl = document.getElementById('kpiTodayPctBadge');
+  dayPctEl.textContent = fmtPct(pnl.today_pnl_pct, true);
+  dayPctEl.className = pnlClass(pnl.today_pnl);
+
+  const hBody = document.getElementById('historyTableBody');
+  hBody.innerHTML = '';
+  if (!historyList || historyList.length === 0) {
+    hBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">暂无成交保存快照，首次按清单成交并点击保存后将自动生成月度记录。</td></tr>`;
+    return;
+  }
+  const rev = [...historyList].reverse();
+  rev.forEach(item => {
+    const cls = pnlClass(item.total_pnl);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${item.saved_date}</strong></td>
+      <td>成交持仓归档</td>
+      <td>${fmtMoney(item.net_invested)}</td>
+      <td><strong>${fmtMoney(item.total_assets)}</strong></td>
+      <td class="${cls}">${fmtMoney(item.total_pnl, true)}</td>
+      <td class="${cls}">${fmtPct(item.total_pnl_pct, true)}</td>
+    `;
+    hBody.appendChild(tr);
+  });
+}
+
+function renderOrder(order, historyList) {
+  lastOrder = order;
   document.getElementById('asOfDate').textContent = order.as_of_date;
+  renderKpiAndHistory(order.pnl, historyList);
 
   const box = document.getElementById('planResultBox');
   if (order.status === 'EMPTY') {
-    box.innerHTML = `<div class="banner banner-warn">${order.headline}</div>`;
+    box.innerHTML = `<div class="status-banner status-warn">${order.headline}</div>`;
   } else {
-    let bannerCls = 'banner-ok';
-    if (order.status === 'REBALANCE') bannerCls = 'banner-warn';
-    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY') bannerCls = 'banner-buy';
+    let bCls = 'status-ok';
+    if (order.status === 'REBALANCE') bCls = 'status-warn';
+    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY') bCls = 'status-buy';
 
-    let html = `<div class="banner ${bannerCls}">${order.headline}</div>`;
+    let html = `<div class="status-banner ${bCls}">${order.headline}</div>`;
 
     if (order.sells && order.sells.length > 0) {
-      html += `<div class="step-box step-sell"><div class="step-title">第一步：先在股票APP卖出以下品种</div>`;
+      html += `<div class="step-card step-sell"><div class="step-head">第一步 · 先卖出释放资金</div>`;
       order.sells.forEach(s => {
-        html += `<div class="order-line">
-          <span><strong>${s.code} ${s.name}</strong>（参考价 ${s.latest_price.toFixed(3)} 元）</span>
-          <span class="order-qty">卖出 ${s.shares} 股（${s.lots} 手，约 ${Math.round(s.estimated_amount).toLocaleString()} 元）</span>
+        html += `<div class="action-item">
+          <span>${s.code} ${s.name} <small style="color:var(--muted);">参考价 ¥${s.latest_price.toFixed(3)}</small></span>
+          <span class="action-qty pnl-up">卖出 ${s.shares} 股（${s.lots} 手 · 约 ${fmtMoney(s.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;
     }
 
     if (order.buys && order.buys.length > 0) {
-      const stepLabel = (order.sells && order.sells.length > 0)
-        ? '第二步：用卖出所得资金与可用现金买入以下品种'
-        : '买入清单：在股票APP按整手买入以下品种';
-      html += `<div class="step-box step-buy"><div class="step-title">${stepLabel}</div>`;
+      const headText = (order.sells && order.sells.length > 0)
+        ? '第二步 · 再用可用资金买入'
+        : '买入清单 · 在手机股票APP按整手委托';
+      html += `<div class="step-card step-buy"><div class="step-head">${headText}</div>`;
       order.buys.forEach(b => {
-        html += `<div class="order-line">
-          <span><strong>${b.code} ${b.name}</strong>（参考价 ${b.latest_price.toFixed(3)} 元）</span>
-          <span class="order-qty">买入 ${b.shares} 股（${b.lots} 手，约 ${Math.round(b.estimated_amount).toLocaleString()} 元）</span>
+        html += `<div class="action-item">
+          <span>${b.code} ${b.name} <small style="color:var(--muted);">参考价 ¥${b.latest_price.toFixed(3)}</small></span>
+          <span class="action-qty" style="color:var(--cobalt);">买入 ${b.shares} 股（${b.lots} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;
     }
 
     if (order.stop_alert_code && order.stop_alert_price) {
-      html += `<div class="step-box step-alert">
-        <div class="step-title">破线保护提醒设置（必设）</div>
-        <div style="font-size:14px;">
-          请在手机股票APP为 <strong>${order.stop_alert_code} ${order.stop_alert_name}</strong> 设置到价提醒：
-          <strong>跌破 ${order.stop_alert_price.toFixed(3)} 元</strong>。
-          若月中某天下午 14:55 确认价格仍低于 ${order.stop_alert_price.toFixed(3)} 元，当日 15:05 收盘后重新打开本页面获取卖出更换指令。
+      html += `<div class="step-card step-alert">
+        <div class="step-head">第三步 · 手机APP到价提醒</div>
+        <div style="font-size:14px; font-weight:700;">
+          请为 <strong>${order.stop_alert_code} ${order.stop_alert_name}</strong> 设置跌破提醒：
+          <strong style="color:var(--coral); font-size:16px;">¥${order.stop_alert_price.toFixed(3)}</strong>。
+          若月中某交易日下午 14:55 确认价格仍低于该数值，当日 15:05 收盘后打开本页面执行更换。
         </div>
       </div>`;
     }
 
     if (order.status !== 'HOLD_NO_ACTION') {
-      html += `<div class="save-bar">
-        <div style="font-size:13px;">
-          预计成交后账上剩余零头现金：
-          <input type="number" id="projCashInput" step="1" min="0" value="${Math.round(order.projected_cash)}" style="width:110px; padding:5px 8px; font-size:14px;"> 元
+      html += `
+      <div class="commit-footer">
+        <div style="font-size:13px; font-weight:700;">
+          按清单成交后，预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong>，累计本金将记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
         </div>
-        <button class="btn btn-save" onclick="applyAndSaveProjected()">已按清单成交，保存为最新持仓</button>
+        <button class="btn btn-coral" onclick="openCommitPop()">已按清单成交，保存最新持仓</button>
+
+        <div class="popconfirm" id="commitPopBox">
+          <div class="popconfirm-title">确认按本次清单归档最新持仓？</div>
+          <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">可微调成交后账上剩余零头现金（元）：</div>
+          <input type="number" id="projCashInput" min="0" step="1" value="${Math.round(order.projected_cash)}" style="width:100%;">
+          <div class="popconfirm-actions">
+            <button class="btn-mini btn-mini-cancel" onclick="closeCommitPop()">取消</button>
+            <button class="btn-mini btn-mini-ok" onclick="confirmSaveProjected()">确定归档</button>
+          </div>
+        </div>
       </div>`;
     }
     box.innerHTML = html;
@@ -482,45 +983,98 @@ function renderPlan(order) {
   tbody.innerHTML = '';
   order.rows.forEach(r => {
     let deltaText = '不变';
-    let deltaColor = '#64748b';
+    let deltaStyle = 'color:var(--muted);';
     if (r.delta_shares > 0) {
-      deltaText = `+${r.delta_shares} 股 (+${r.delta_shares/100}手)`;
-      deltaColor = '#1d4ed8';
+      deltaText = `+${r.delta_shares}股 (+${r.delta_shares/100}手)`;
+      deltaStyle = 'color:var(--cobalt); font-weight:900;';
     } else if (r.delta_shares < 0) {
-      deltaText = `${r.delta_shares} 股 (${r.delta_shares/100}手)`;
-      deltaColor = '#b91c1c';
+      deltaText = `${r.delta_shares}股 (${r.delta_shares/100}手)`;
+      deltaStyle = 'color:var(--coral); font-weight:900;';
     }
+    const dayCls = pnlClass(r.day_change_pct);
+    const holdCls = pnlClass(r.holding_pnl);
+    const costText = r.current_shares > 0 ? '¥' + r.cost_price.toFixed(3) : '--';
+    const holdPnlText = r.current_shares > 0
+      ? `${fmtMoney(r.holding_pnl, true)} (${fmtPct(r.holding_pnl_pct)})`
+      : '--';
+
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${r.code}</strong></td>
       <td>${r.name}</td>
-      <td>${r.latest_price.toFixed(3)}</td>
-      <td>${r.current_shares} (${r.current_lots}手)</td>
-      <td>${(r.current_weight*100).toFixed(1)}%</td>
+      <td>¥${r.latest_price.toFixed(3)} <span class="${dayCls}">(${fmtPct(r.day_change_pct)})</span></td>
+      <td>${costText}</td>
+      <td class="${holdCls}">${holdPnlText}</td>
+      <td>${r.current_shares} (${(r.current_weight*100).toFixed(1)}%)</td>
       <td><strong>${(r.target_weight*100).toFixed(1)}%</strong></td>
       <td><strong>${r.after_shares} (${r.after_lots}手)</strong></td>
-      <td style="color:${deltaColor}; font-weight:600;">${deltaText}</td>
+      <td style="${deltaStyle}">${deltaText}</td>
     `;
     tbody.appendChild(tr);
   });
+}
+
+function openCommitPop() {
+  const el = document.getElementById('commitPopBox');
+  if (el) el.classList.add('open');
+}
+function closeCommitPop() {
+  const el = document.getElementById('commitPopBox');
+  if (el) el.classList.remove('open');
+}
+function toggleBasePop() {
+  const el = document.getElementById('basePopBox');
+  if (!el) return;
+  if (el.classList.contains('open')) {
+    el.classList.remove('open');
+  } else {
+    document.getElementById('overrideInvestedInput').value =
+      Math.round((lastOrder && lastOrder.pnl) ? lastOrder.pnl.net_invested : 0);
+    el.classList.add('open');
+  }
+}
+function closeBasePop() {
+  document.getElementById('basePopBox').classList.remove('open');
+}
+
+async function confirmBaseInvested() {
+  const val = parseFloat(document.getElementById('overrideInvestedInput').value || '0');
+  const cleanVal = isNaN(val) || val < 0 ? 0 : val;
+  const curr = collectFormInputs();
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      holdings: curr.holdings,
+      available_cash: curr.available_cash,
+      net_invested_capital: cleanVal,
+      record_snapshot: false
+    })
+  });
+  savedPortfolio = await res.json();
+  document.getElementById('addedCapInput').value = 0;
+  closeBasePop();
+  showToast('累计投入总本金已校准');
+  await computePlan();
 }
 
 async function loadInitialState() {
   const res = await fetch('/api/state');
   const data = await res.json();
   appSpecs = data.specs;
-  latestPrices = data.prices;
+  latestQuotes = data.quotes;
+  savedPortfolio = data.portfolio;
   document.getElementById('verText').textContent = data.version;
-  document.getElementById('asOfDate').textContent = data.as_of_date;
-  document.getElementById('metricsBar').textContent =
-    `20年验证基准 — 最近12年年化 ${data.cagr_12y}% (最大回撤 ${data.mdd_12y}%) | 完整20年年化 ${data.cagr_20y}% (最大回撤 ${data.mdd_20y}%)`;
-  if (data.portfolio.updated_at) {
-    document.getElementById('savedStamp').textContent = `已自动读取本地持仓记录（上次保存时间：${data.portfolio.updated_at}）`;
+  document.getElementById('metricsBadge').textContent =
+    `近12年年化 ${data.cagr_12y}% (回撤 ${data.mdd_12y}%) · 20年年化 ${data.cagr_20y}%`;
+  if (savedPortfolio.updated_at) {
+    document.getElementById('savedStamp').textContent =
+      `已自动载入本地账本（上次保存：${savedPortfolio.updated_at}）`;
   }
-  document.getElementById('cashInput').value = data.portfolio.available_cash;
-  renderHoldingsForm(appSpecs, data.portfolio.holdings, latestPrices);
-  updateLiveSummary();
-  renderPlan(data.initial_order);
+  document.getElementById('cashInput').value = savedPortfolio.available_cash;
+  document.getElementById('addedCapInput').value = 0;
+  renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
+  renderOrder(data.initial_order, savedPortfolio.history);
 }
 
 async function computePlan() {
@@ -530,58 +1084,113 @@ async function computePlan() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  const order = await res.json();
-  renderPlan(order);
+  const data = await res.json();
+  latestQuotes = data.quotes;
+  savedPortfolio = data.portfolio;
+  renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
+  renderOrder(data.order, savedPortfolio.history);
+}
+
+async function manualRefreshQuotes() {
+  secondsLeft = 60;
+  const payload = collectFormInputs();
+  const res = await fetch('/api/quotes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  latestQuotes = data.quotes;
+  savedPortfolio = data.portfolio;
+  renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
+  renderOrder(data.order, savedPortfolio.history);
+  showToast('已刷新盘口最新价格与盈亏');
 }
 
 async function saveManualInputs() {
-  const payload = collectFormInputs();
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const saved = await res.json();
-  document.getElementById('savedStamp').textContent = `已保存本地持仓记录（保存时间：${saved.updated_at}）`;
-  showToast('当前输入持仓已保存');
-  await computePlan();
-}
-
-async function applyAndSaveProjected() {
-  if (!lastProjected) return;
-  const cashEl = document.getElementById('projCashInput');
-  const cashVal = cashEl ? parseFloat(cashEl.value || '0') : lastProjected.available_cash;
-  const payload = {
-    holdings: lastProjected.holdings,
-    available_cash: isNaN(cashVal) || cashVal < 0 ? 0 : cashVal
-  };
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  const saved = await res.json();
-  document.getElementById('savedStamp').textContent = `已保存成交后最新持仓（保存时间：${saved.updated_at}）`;
-  document.getElementById('cashInput').value = saved.available_cash;
-  renderHoldingsForm(appSpecs, saved.holdings, latestPrices);
-  updateLiveSummary();
-  showToast('成交后最新持仓已保存');
-  await computePlan();
-}
-
-async function refreshMarket() {
-  const res = await fetch('/api/refresh', { method: 'POST' });
-  const data = await res.json();
-  latestPrices = data.prices;
-  document.getElementById('asOfDate').textContent = data.as_of_date;
   const curr = collectFormInputs();
-  renderHoldingsForm(appSpecs, curr.holdings, latestPrices);
-  updateLiveSummary();
+  const effCash = Math.max(0, curr.available_cash + curr.added_capital);
+  const baseInv = (savedPortfolio && savedPortfolio.net_invested_capital > 0)
+    ? savedPortfolio.net_invested_capital + curr.added_capital
+    : null;
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      holdings: curr.holdings,
+      available_cash: effCash,
+      net_invested_capital: baseInv,
+      record_snapshot: false
+    })
+  });
+  savedPortfolio = await res.json();
+  document.getElementById('cashInput').value = savedPortfolio.available_cash;
+  document.getElementById('addedCapInput').value = 0;
+  document.getElementById('savedStamp').textContent =
+    `已保存输入持仓（保存时间：${savedPortfolio.updated_at}）`;
+  showToast('当前持仓与资金已保存');
   await computePlan();
-  showToast('最新行情已刷新');
 }
 
-loadInitialState();
+async function confirmSaveProjected() {
+  if (!lastOrder) return;
+  const cashEl = document.getElementById('projCashInput');
+  const cashVal = cashEl ? parseFloat(cashEl.value || '0') : lastOrder.projected_cash;
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      holdings: lastOrder.projected_holdings,
+      available_cash: isNaN(cashVal) || cashVal < 0 ? 0 : cashVal,
+      net_invested_capital: lastOrder.projected_net_invested,
+      record_snapshot: true
+    })
+  });
+  savedPortfolio = await res.json();
+  closeCommitPop();
+  document.getElementById('cashInput').value = savedPortfolio.available_cash;
+  document.getElementById('addedCapInput').value = 0;
+  document.getElementById('savedStamp').textContent =
+    `已归档成交后最新持仓（保存时间：${savedPortfolio.updated_at}）`;
+  renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
+  showToast('最新持仓与月度盈亏记录已归档');
+  await computePlan();
+}
+
+function isTradingSessionNow() {
+  const now = new Date();
+  const day = now.getDay();
+  if (day === 0 || day === 6) return false;
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return (mins >= 555 && mins <= 695) || (mins >= 775 && mins <= 910);
+}
+
+function toggleAutoRefresh() {
+  secondsLeft = 60;
+  const chk = document.getElementById('autoRefreshChk').checked;
+  document.getElementById('countdownText').textContent = chk ? '60s' : '已暂停';
+}
+
+function startPollingLoop() {
+  if (timerHandle) clearInterval(timerHandle);
+  timerHandle = setInterval(async () => {
+    const chk = document.getElementById('autoRefreshChk');
+    if (!chk || !chk.checked) {
+      document.getElementById('countdownText').textContent = '已暂停';
+      return;
+    }
+    secondsLeft -= 1;
+    if (secondsLeft <= 0) {
+      secondsLeft = 60;
+      if (isTradingSessionNow()) {
+        await manualRefreshQuotes();
+      }
+    }
+    document.getElementById('countdownText').textContent = secondsLeft + 's';
+  }, 1000);
+}
+
+loadInitialState().then(() => startPollingLoop());
 </script>
 </body>
 </html>
@@ -594,23 +1203,46 @@ class StrategyWebContext:
         version: str = "v1.0",
         cache_dir: str = DEFAULT_CACHE_DIR,
         portfolio_path: str = DEFAULT_PORTFOLIO_PATH,
+        use_live_quotes: bool = True,
     ) -> None:
         self.cfg: StrategyConfig = STRATEGY_REGISTRY[version]
         self.cache_dir = cache_dir
         self.portfolio_path = portfolio_path
+        self.use_live_quotes = use_live_quotes
         self.bt: BacktestResult = run_backtest(load_dataset_20yr(cache_dir), self.cfg)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
+        self.latest_quotes: dict[str, QuoteItem] = fetch_quotes_with_cache_backup(
+            self.cfg, self.cache_dir, use_live=self.use_live_quotes
+        )
 
-    def reload_market(self) -> None:
+    def refresh_quotes(self) -> dict[str, QuoteItem]:
+        self.latest_quotes = fetch_quotes_with_cache_backup(
+            self.cfg, self.cache_dir, use_live=self.use_live_quotes
+        )
+        return self.latest_quotes
+
+    def reload_daily_dataset(self) -> None:
         self.bt = run_backtest(load_dataset_20yr(self.cache_dir), self.cfg)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
+        self.refresh_quotes()
+
+    def quotes_dict(self) -> dict[str, dict]:
+        return {k: asdict(v) for k, v in self.latest_quotes.items()}
 
     def get_state_payload(self) -> dict:
+        self.refresh_quotes()
         state = load_portfolio(self.cfg, self.portfolio_path)
-        prices = fetch_latest_prices(self.cfg, self.cache_dir)
-        order = build_rebalance_order(self.bt, state.holdings, state.available_cash, self.cache_dir)
+        order = build_rebalance_order(
+            self.bt,
+            holdings=state.holdings,
+            available_cash=state.available_cash,
+            added_capital=0.0,
+            saved_state=state,
+            quotes=self.latest_quotes,
+            cache_dir=self.cache_dir,
+        )
         specs = [{"code": s.code, "name": s.name} for s in list_all_specs(self.cfg)]
         return {
             "version": self.cfg.version,
@@ -620,7 +1252,7 @@ class StrategyWebContext:
             "cagr_20y": f"{self.m20.cagr * 100:.2f}",
             "mdd_20y": f"{self.m20.max_drawdown * 100:.2f}",
             "specs": specs,
-            "prices": prices,
+            "quotes": self.quotes_dict(),
             "portfolio": asdict(state),
             "initial_order": order.to_dict(),
         }
@@ -666,31 +1298,48 @@ def create_http_server(
             self.end_headers()
 
         def do_POST(self) -> None:
-            if self.path == "/api/plan":
+            if self.path in ("/api/plan", "/api/quotes"):
+                if self.path == "/api/quotes":
+                    ctx.refresh_quotes()
                 data = self._read_json_body()
+                state = load_portfolio(ctx.cfg, ctx.portfolio_path)
                 order = build_rebalance_order(
                     ctx.bt,
-                    holdings=data.get("holdings", {}),
-                    available_cash=float(data.get("available_cash", 0.0)),
+                    holdings=data.get("holdings", state.holdings),
+                    available_cash=float(data.get("available_cash", state.available_cash)),
+                    added_capital=float(data.get("added_capital", 0.0)),
+                    saved_state=state,
+                    quotes=ctx.latest_quotes,
                     cache_dir=ctx.cache_dir,
                 )
-                self._send_json(order.to_dict())
+                self._send_json(
+                    {
+                        "quotes": ctx.quotes_dict(),
+                        "portfolio": asdict(state),
+                        "order": order.to_dict(),
+                    }
+                )
                 return
             if self.path == "/api/save":
                 data = self._read_json_body()
+                exec_prices = {code: q.price for code, q in ctx.latest_quotes.items()}
+                raw_net = data.get("net_invested_capital")
+                net_arg = float(raw_net) if raw_net is not None else None
                 saved = save_portfolio(
                     ctx.cfg,
                     holdings=data.get("holdings", {}),
                     available_cash=float(data.get("available_cash", 0.0)),
                     path=ctx.portfolio_path,
+                    net_invested_capital=net_arg,
+                    execution_prices=exec_prices,
+                    record_snapshot=bool(data.get("record_snapshot", False)),
                 )
                 self._send_json(asdict(saved))
                 return
             if self.path == "/api/refresh":
-                ctx.reload_market()
-                prices = fetch_latest_prices(ctx.cfg, ctx.cache_dir)
+                ctx.reload_daily_dataset()
                 as_of = ctx.bt.prices.index[-1].strftime("%Y-%m-%d")
-                self._send_json({"as_of_date": as_of, "prices": prices})
+                self._send_json({"as_of_date": as_of, "quotes": ctx.quotes_dict()})
                 return
             self.send_response(404)
             self.end_headers()
@@ -703,8 +1352,9 @@ def launch_web_app(
     host: str = "127.0.0.1",
     port: int = 8765,
     open_browser: bool = True,
+    portfolio_path: str = DEFAULT_PORTFOLIO_PATH,
 ) -> None:
-    ctx = StrategyWebContext(version=version)
+    ctx = StrategyWebContext(version=version, portfolio_path=portfolio_path)
     server = create_http_server(host, port, ctx)
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}"

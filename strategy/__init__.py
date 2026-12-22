@@ -1,10 +1,12 @@
 from strategy.advisor import AllocationLine, ExecutionPlan, generate_execution_plan
 from strategy.config import STRATEGY_REGISTRY, V1_0_CONFIG, AssetSpec, StrategyConfig
-from strategy.data import load_dataset_20yr
+from strategy.data import QuoteItem, fetch_live_quotes, load_dataset_20yr
 from strategy.engine import BacktestResult, PeriodMetrics, TradeRound, evaluate_period, run_backtest
 from strategy.portfolio import (
     DEFAULT_PORTFOLIO_PATH,
     OrderAction,
+    PnlSummary,
+    PortfolioSnapshot,
     PortfolioState,
     PositionRow,
     RebalanceOrder,
@@ -21,8 +23,11 @@ __all__ = [
     "ExecutionPlan",
     "OrderAction",
     "PeriodMetrics",
+    "PnlSummary",
+    "PortfolioSnapshot",
     "PortfolioState",
     "PositionRow",
+    "QuoteItem",
     "RebalanceOrder",
     "STRATEGY_REGISTRY",
     "StrategyConfig",
@@ -30,6 +35,7 @@ __all__ = [
     "V1_0_CONFIG",
     "build_rebalance_order",
     "evaluate_period",
+    "fetch_live_quotes",
     "generate_execution_plan",
     "load_dataset_20yr",
     "load_portfolio",

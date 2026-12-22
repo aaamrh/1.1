@@ -1,10 +1,10 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import datetime
 import json
 import os
 from strategy.advisor import generate_execution_plan
 from strategy.config import AssetSpec, StrategyConfig
-from strategy.data import DEFAULT_CACHE_DIR, fetch_sina_close
+from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, fetch_live_quotes, fetch_sina_close
 from strategy.engine import BacktestResult
 
 DEFAULT_PORTFOLIO_PATH = os.path.join(
@@ -14,10 +14,36 @@ DEFAULT_PORTFOLIO_PATH = os.path.join(
 
 
 @dataclass
+class PortfolioSnapshot:
+    saved_date: str
+    net_invested: float
+    total_assets: float
+    total_pnl: float
+    total_pnl_pct: float
+
+
+@dataclass
 class PortfolioState:
     holdings: dict[str, int]
     available_cash: float
+    net_invested_capital: float = 0.0
+    cost_prices: dict[str, float] = field(default_factory=dict)
+    history: list[PortfolioSnapshot] = field(default_factory=list)
     updated_at: str = ""
+
+
+@dataclass
+class PnlSummary:
+    quote_time: str
+    net_invested: float
+    total_assets: float
+    holdings_value: float
+    cash_total: float
+    total_pnl: float
+    total_pnl_pct: float
+    today_pnl: float
+    today_pnl_pct: float
+    since_last_pnl: float
 
 
 @dataclass
@@ -36,6 +62,11 @@ class PositionRow:
     code: str
     name: str
     latest_price: float
+    prev_close: float
+    day_change_pct: float
+    cost_price: float
+    holding_pnl: float
+    holding_pnl_pct: float
     current_shares: int
     current_lots: int
     current_value: float
@@ -52,12 +83,15 @@ class PositionRow:
 @dataclass
 class RebalanceOrder:
     as_of_date: str
+    quote_time: str
     version: str
     status: str
     headline: str
     holdings_value: float
     available_cash: float
+    added_capital: float
     total_capital: float
+    pnl: PnlSummary
     sells: list[OrderAction]
     buys: list[OrderAction]
     stop_alert_code: str | None
@@ -65,6 +99,7 @@ class RebalanceOrder:
     stop_alert_price: float | None
     projected_holdings: dict[str, int]
     projected_cash: float
+    projected_net_invested: float
     rows: list[PositionRow]
 
     def to_dict(self) -> dict:
@@ -78,15 +113,44 @@ def list_all_specs(cfg: StrategyConfig) -> tuple[AssetSpec, ...]:
 def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> PortfolioState:
     specs = list_all_specs(cfg)
     default_holdings = {s.code: 0 for s in specs}
+    default_costs = {s.code: 0.0 for s in specs}
     if not os.path.exists(path):
-        return PortfolioState(holdings=default_holdings, available_cash=0.0, updated_at="")
+        return PortfolioState(
+            holdings=default_holdings,
+            available_cash=0.0,
+            net_invested_capital=0.0,
+            cost_prices=default_costs,
+            history=[],
+            updated_at="",
+        )
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
     loaded_h = raw.get("holdings", {})
     merged_h = {s.code: max(0, int(loaded_h.get(s.code, 0))) for s in specs}
+    loaded_c = raw.get("cost_prices", {})
+    merged_c = {s.code: max(0.0, float(loaded_c.get(s.code, 0.0))) for s in specs}
     cash = max(0.0, float(raw.get("available_cash", 0.0)))
+    net_inv = max(0.0, float(raw.get("net_invested_capital", 0.0)))
+    hist_raw = raw.get("history", [])
+    hist = [
+        PortfolioSnapshot(
+            saved_date=str(item.get("saved_date", "")),
+            net_invested=float(item.get("net_invested", 0.0)),
+            total_assets=float(item.get("total_assets", 0.0)),
+            total_pnl=float(item.get("total_pnl", 0.0)),
+            total_pnl_pct=float(item.get("total_pnl_pct", 0.0)),
+        )
+        for item in hist_raw
+    ]
     updated = str(raw.get("updated_at", ""))
-    return PortfolioState(holdings=merged_h, available_cash=cash, updated_at=updated)
+    return PortfolioState(
+        holdings=merged_h,
+        available_cash=cash,
+        net_invested_capital=net_inv,
+        cost_prices=merged_c,
+        history=hist,
+        updated_at=updated,
+    )
 
 
 def save_portfolio(
@@ -94,22 +158,100 @@ def save_portfolio(
     holdings: dict[str, int],
     available_cash: float,
     path: str = DEFAULT_PORTFOLIO_PATH,
+    net_invested_capital: float | None = None,
+    execution_prices: dict[str, float] | None = None,
+    record_snapshot: bool = False,
 ) -> PortfolioState:
+    prev = load_portfolio(cfg, path)
     specs = list_all_specs(cfg)
     clean_h = {s.code: max(0, (int(holdings.get(s.code, 0)) // 100) * 100) for s in specs}
     clean_cash = round(max(0.0, float(available_cash)), 2)
+
+    prices_ref = execution_prices if execution_prices is not None else {}
+    new_costs: dict[str, float] = {}
+    for s in specs:
+        c = s.code
+        old_sh = prev.holdings.get(c, 0)
+        old_cost = prev.cost_prices.get(c, 0.0)
+        new_sh = clean_h[c]
+        ref_p = float(prices_ref.get(c, 0.0))
+        if new_sh == 0:
+            new_costs[c] = 0.0
+        elif new_sh > old_sh and ref_p > 0.0:
+            eff_old_cost = old_cost if (old_sh > 0 and old_cost > 0.0) else ref_p
+            avg_c = (old_sh * eff_old_cost + (new_sh - old_sh) * ref_p) / new_sh
+            new_costs[c] = round(avg_c, 4)
+        else:
+            new_costs[c] = round(old_cost if old_cost > 0.0 else ref_p, 4)
+
+    if net_invested_capital is not None:
+        eff_invested = round(max(0.0, float(net_invested_capital)), 2)
+    elif prev.net_invested_capital > 0.0:
+        eff_invested = prev.net_invested_capital
+    elif prices_ref:
+        eff_invested = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
+    else:
+        eff_invested = clean_cash
+
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    state = PortfolioState(holdings=clean_h, available_cash=clean_cash, updated_at=stamp)
+    hist = list(prev.history)
+    if record_snapshot and prices_ref:
+        tot_assets = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
+        tot_pnl = round(tot_assets - eff_invested, 2)
+        tot_pct = round(tot_pnl / eff_invested, 6) if eff_invested > 0.0 else 0.0
+        snap = PortfolioSnapshot(
+            saved_date=stamp[:16],
+            net_invested=eff_invested,
+            total_assets=tot_assets,
+            total_pnl=tot_pnl,
+            total_pnl_pct=tot_pct,
+        )
+        day_prefix = stamp[:10]
+        if hist and hist[-1].saved_date.startswith(day_prefix):
+            hist[-1] = snap
+        else:
+            hist.append(snap)
+        hist = hist[-60:]
+
+    state = PortfolioState(
+        holdings=clean_h,
+        available_cash=clean_cash,
+        net_invested_capital=eff_invested,
+        cost_prices=new_costs,
+        history=hist,
+        updated_at=stamp,
+    )
     with open(path, "w", encoding="utf-8") as f:
         json.dump(asdict(state), f, ensure_ascii=False, indent=2)
     return state
 
 
-def fetch_latest_prices(cfg: StrategyConfig, cache_dir: str = DEFAULT_CACHE_DIR) -> dict[str, float]:
-    prices: dict[str, float] = {}
-    for spec in list_all_specs(cfg):
-        prices[spec.code] = float(fetch_sina_close(spec.code, spec.exchange_prefix, cache_dir).iloc[-1])
-    return prices
+def fetch_quotes_with_cache_backup(
+    cfg: StrategyConfig,
+    cache_dir: str = DEFAULT_CACHE_DIR,
+    use_live: bool = True,
+) -> dict[str, QuoteItem]:
+    specs = list_all_specs(cfg)
+    if use_live:
+        live = fetch_live_quotes(specs)
+        if len(live) == len(specs):
+            return live
+    result: dict[str, QuoteItem] = {}
+    for s in specs:
+        s_close = fetch_sina_close(s.code, s.exchange_prefix, cache_dir)
+        p = float(s_close.iloc[-1])
+        prev_p = float(s_close.iloc[-2]) if len(s_close) > 1 else p
+        chg = (p - prev_p) / prev_p if prev_p > 0.0 else 0.0
+        dt_str = s_close.index[-1].strftime("%Y-%m-%d") + " 15:00:00"
+        result[s.code] = QuoteItem(
+            code=s.code,
+            name=s.name,
+            price=p,
+            prev_close=prev_p,
+            day_change_pct=chg,
+            quote_time=dt_str,
+        )
+    return result
 
 
 def detect_held_trend_code(
@@ -132,17 +274,62 @@ def build_rebalance_order(
     bt: BacktestResult,
     holdings: dict[str, int],
     available_cash: float,
+    added_capital: float = 0.0,
+    saved_state: PortfolioState | None = None,
+    net_invested_override: float | None = None,
+    quotes: dict[str, QuoteItem] | None = None,
     cache_dir: str = DEFAULT_CACHE_DIR,
 ) -> RebalanceOrder:
     cfg = bt.config
     specs = list_all_specs(cfg)
-    prices = fetch_latest_prices(cfg, cache_dir=cache_dir)
+    q_map = quotes if quotes is not None else fetch_quotes_with_cache_backup(cfg, cache_dir=cache_dir, use_live=False)
+    prices = {s.code: q_map[s.code].price for s in specs}
+    quote_time = max((q_map[s.code].quote_time for s in specs), default="")
+
     clean_h = {s.code: max(0, (int(holdings.get(s.code, 0)) // 100) * 100) for s in specs}
-    clean_cash = max(0.0, float(available_cash))
+    existing_cash = max(0.0, float(available_cash))
+    add_cap = float(added_capital)
+    cash_total = max(0.0, existing_cash + add_cap)
 
     curr_vals = {s.code: clean_h[s.code] * prices[s.code] for s in specs}
+    prev_vals = {s.code: clean_h[s.code] * q_map[s.code].prev_close for s in specs}
     holdings_val = sum(curr_vals.values())
-    total_cap = holdings_val + clean_cash
+    prev_holdings_val = sum(prev_vals.values())
+    total_cap = holdings_val + cash_total
+
+    today_pnl = holdings_val - prev_holdings_val
+    today_pnl_pct = today_pnl / prev_holdings_val if prev_holdings_val > 0.0 else 0.0
+
+    if net_invested_override is not None and net_invested_override > 0.0:
+        base_invested = float(net_invested_override)
+    elif saved_state is not None and saved_state.net_invested_capital > 0.0:
+        base_invested = saved_state.net_invested_capital
+    elif holdings_val > 0.0:
+        base_invested = holdings_val + existing_cash
+    else:
+        base_invested = existing_cash
+
+    effective_invested = max(0.0, base_invested + add_cap)
+    total_pnl = total_cap - effective_invested
+    total_pnl_pct = total_pnl / effective_invested if effective_invested > 0.0 else 0.0
+
+    if saved_state is not None and len(saved_state.history) > 0:
+        since_last = total_pnl - saved_state.history[-1].total_pnl
+    else:
+        since_last = total_pnl
+
+    pnl_summary = PnlSummary(
+        quote_time=quote_time,
+        net_invested=round(effective_invested, 2),
+        total_assets=round(total_cap, 2),
+        holdings_value=round(holdings_val, 2),
+        cash_total=round(cash_total, 2),
+        total_pnl=round(total_pnl, 2),
+        total_pnl_pct=round(total_pnl_pct, 6),
+        today_pnl=round(today_pnl, 2),
+        today_pnl_pct=round(today_pnl_pct, 6),
+        since_last_pnl=round(since_last, 2),
+    )
 
     held_arg = detect_held_trend_code(clean_h, prices, cfg)
     base_plan = generate_execution_plan(bt, capital=total_cap, user_held_code=held_arg, cache_dir=cache_dir)
@@ -161,17 +348,24 @@ def build_rebalance_order(
             stop_name = line.name
             stop_price = round(line.stop_price, 3)
 
+    saved_costs = saved_state.cost_prices if saved_state is not None else {}
+
     if total_cap <= 0.0:
         empty_rows = [
             PositionRow(
                 code=s.code,
                 name=s.name,
-                latest_price=prices[s.code],
+                latest_price=round(prices[s.code], 3),
+                prev_close=round(q_map[s.code].prev_close, 3),
+                day_change_pct=round(q_map[s.code].day_change_pct, 6),
+                cost_price=0.0,
+                holding_pnl=0.0,
+                holding_pnl_pct=0.0,
                 current_shares=0,
                 current_lots=0,
                 current_value=0.0,
                 current_weight=0.0,
-                target_weight=target_w[s.code],
+                target_weight=round(target_w[s.code], 4),
                 after_shares=0,
                 after_lots=0,
                 after_value=0.0,
@@ -183,12 +377,15 @@ def build_rebalance_order(
         ]
         return RebalanceOrder(
             as_of_date=base_plan.as_of_date,
+            quote_time=quote_time,
             version=cfg.version,
             status="EMPTY",
-            headline="请先填入当前持仓股数或可用现金金额",
+            headline="请先填入准备投入的本金或当前持有股数",
             holdings_value=0.0,
             available_cash=0.0,
+            added_capital=0.0,
             total_capital=0.0,
+            pnl=pnl_summary,
             sells=[],
             buys=[],
             stop_alert_code=stop_code,
@@ -196,6 +393,7 @@ def build_rebalance_order(
             stop_alert_price=stop_price,
             projected_holdings=clean_h,
             projected_cash=0.0,
+            projected_net_invested=0.0,
             rows=empty_rows,
         )
 
@@ -223,12 +421,12 @@ def build_rebalance_order(
             headline = "首次建仓：请按下方买入清单依次下单"
         else:
             status = "HOLD_NO_ACTION"
-            headline = "当前可用现金不足以买入1手（100股），暂不交易"
+            headline = "当前可用资金不足以买入1手（100股），暂不交易"
     else:
         used_topup_branch = False
         if trend_same:
             topup_sh = dict(clean_h)
-            rem_cash = clean_cash / (1.0 + fee_rate)
+            rem_cash = cash_total / (1.0 + fee_rate)
             while True:
                 best_code: str | None = None
                 best_deficit = 0.0
@@ -258,7 +456,7 @@ def build_rebalance_order(
                     headline = f"顺势品种未变且比例总差距仅 {drift_after*100:.1f}%（未达10%门槛），本月无需任何买卖"
                 else:
                     status = "CASH_TOPUP_ONLY"
-                    headline = "顺势品种未变，原有持仓无需卖出，仅用可用现金补充买入"
+                    headline = "顺势品种未变，原有持仓无需卖出，仅用可用资金补充买入"
 
         if not used_topup_branch:
             usable_cap = max(0.0, total_cap * (1.0 - fee_rate * 2.0))
@@ -310,11 +508,21 @@ def build_rebalance_order(
 
         cur_v = cur_sh * p
         aft_v = aft_sh * p
+        raw_cost = float(saved_costs.get(c, 0.0))
+        eff_cost = raw_cost if (cur_sh > 0 and raw_cost > 0.0) else (p if cur_sh > 0 else 0.0)
+        h_pnl = cur_sh * (p - eff_cost) if (cur_sh > 0 and eff_cost > 0.0) else 0.0
+        h_pnl_pct = (p - eff_cost) / eff_cost if (cur_sh > 0 and eff_cost > 0.0) else 0.0
+
         rows.append(
             PositionRow(
                 code=c,
                 name=s.name,
                 latest_price=round(p, 3),
+                prev_close=round(q_map[s.code].prev_close, 3),
+                day_change_pct=round(q_map[s.code].day_change_pct, 6),
+                cost_price=round(eff_cost, 4),
+                holding_pnl=round(h_pnl, 2),
+                holding_pnl_pct=round(h_pnl_pct, 6),
                 current_shares=cur_sh,
                 current_lots=cur_sh // 100,
                 current_value=round(cur_v, 2),
@@ -335,16 +543,19 @@ def build_rebalance_order(
     sell_amt = sum(x.estimated_amount for x in sells)
     buy_amt = sum(x.estimated_amount for x in buys)
     est_fees = (sell_amt + buy_amt) * fee_rate
-    proj_cash = round(max(0.0, clean_cash + sell_amt - buy_amt - est_fees), 2)
+    proj_cash = round(max(0.0, cash_total + sell_amt - buy_amt - est_fees), 2)
 
     return RebalanceOrder(
         as_of_date=base_plan.as_of_date,
+        quote_time=quote_time,
         version=cfg.version,
         status=status,
         headline=headline,
         holdings_value=round(holdings_val, 2),
-        available_cash=round(clean_cash, 2),
+        available_cash=round(existing_cash, 2),
+        added_capital=round(add_cap, 2),
         total_capital=round(total_cap, 2),
+        pnl=pnl_summary,
         sells=sells,
         buys=buys,
         stop_alert_code=stop_code,
@@ -352,5 +563,6 @@ def build_rebalance_order(
         stop_alert_price=stop_price,
         projected_holdings=after_shares,
         projected_cash=proj_cash,
+        projected_net_invested=round(effective_invested, 2),
         rows=rows,
     )
