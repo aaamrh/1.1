@@ -31,7 +31,6 @@ class StrategyDashboardApp {
       noticeMount: document.getElementById('hudNoticeMount'),
       pillMount: document.getElementById('hudPillMount'),
       onManualRefresh: silent => this.refreshQuotes(silent),
-      onTogglePrivacy: handleTogglePrivacy,
     });
 
     this.kpi = new KpiBoard({
@@ -81,7 +80,6 @@ class StrategyDashboardApp {
     });
 
     onPrivacyChange(() => {
-      this.hud.syncPrivacyUi();
       this.kpi.syncPrivacyUi();
       this.ledger.refreshPrivacyState();
       if (this.lastOrder) {

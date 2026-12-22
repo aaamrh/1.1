@@ -1,6 +1,4 @@
 import {
-  EYE_CLOSED_SVG,
-  EYE_OPEN_SVG,
   animateNumber,
   closeAllPopconfirms,
   fmtExactMoney,
@@ -10,6 +8,7 @@ import {
   pnlClass,
   setButtonBusy,
 } from '../utils/format.js';
+import { PuppyEye } from './PuppyEye.js';
 
 export class KpiBoard {
   constructor({
@@ -48,7 +47,7 @@ export class KpiBoard {
           <div class="kpi-label">
             <span style="display:inline-flex; align-items:center;">
               <span>总资产</span>
-              <button type="button" class="kpi-eye-btn" id="kpiPrivacyBtn" title="隐藏或显示金额与标的代码">${EYE_OPEN_SVG}</button>
+              <span class="puppy-eye-mount" id="puppyEyeMount"></span>
             </span>
             <span class="kpi-actions">
               <button type="button" class="kpi-act-btn act-in" id="openDepositPopBtn">+转入</button>
@@ -144,9 +143,11 @@ export class KpiBoard {
       </div>
     `;
 
-    document.getElementById('kpiPrivacyBtn').addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (this.onTogglePrivacy) this.onTogglePrivacy();
+    this.puppyEye = new PuppyEye({
+      mount: document.getElementById('puppyEyeMount'),
+      onToggle: () => {
+        if (this.onTogglePrivacy) this.onTogglePrivacy();
+      },
     });
 
     document.getElementById('depositPopBox').addEventListener('click', ev => ev.stopPropagation());
@@ -254,12 +255,9 @@ export class KpiBoard {
   }
 
   syncPrivacyUi() {
-    const btn = document.getElementById('kpiPrivacyBtn');
-    if (!btn) return;
-    const masked = isPrivacyHidden();
-    btn.classList.toggle('is-masked', masked);
-    btn.innerHTML = masked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
-    btn.title = masked ? '当前已隐藏金额与标的代码（点击恢复显示）' : '隐藏金额与标的代码（仅保留收益率）';
+    if (this.puppyEye) {
+      this.puppyEye.syncMaskState(true);
+    }
   }
 
   prepareWithdrawPop() {

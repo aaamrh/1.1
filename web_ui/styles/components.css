@@ -81,29 +81,6 @@
   color: var(--muted);
 }
 
-.hud-eye-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  outline: none;
-}
-
-.hud-eye-btn:hover {
-  background: var(--paper-soft);
-}
-
-.hud-eye-btn.is-masked {
-  background: var(--ink);
-  color: #FFFFFF;
-}
-
 .hud-refresh-btn {
   display: inline-flex;
   align-items: center;
@@ -417,31 +394,180 @@
   border-bottom-color: transparent;
 }
 
-.kpi-eye-btn {
+/* 追视与单爪捂眼小狗交互组件 */
+.puppy-eye-mount {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  margin-left: 4px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
   vertical-align: middle;
 }
 
-.kpi-eye-btn:hover {
-  color: var(--ink);
-  background: var(--paper-soft);
-  border-color: #D5CEC2;
+.puppy-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 38px;
+  padding: 0;
+  margin: -10px 0 -10px 4px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  outline: none;
+  overflow: visible;
 }
 
-.kpi-eye-btn.is-masked {
-  color: var(--ink);
-  background: var(--amber-soft);
-  border-color: #E2BE72;
+.puppy-eye-btn:hover {
+  background: rgba(242, 219, 192, 0.28);
+}
+
+.puppy-svg {
+  width: 42px;
+  height: 36px;
+  display: block;
+  overflow: visible;
+}
+
+.pup-head-wrap {
+  transform-origin: 32px 42px;
+  transition: transform 280ms cubic-bezier(0.34, 1.38, 0.64, 1);
+}
+
+.puppy-eye-btn.is-covering .pup-head-wrap {
+  transform: rotate(-6.5deg) translateY(1.2px);
+}
+
+.puppy-eye-btn.is-covering.is-hovered .pup-head-wrap {
+  transform: rotate(-9deg) translateY(1.8px);
+}
+
+.pup-ear {
+  fill: #E5BC92;
+  stroke: var(--ink);
+  stroke-width: 2.1;
+  stroke-linejoin: round;
+  transition: transform 260ms cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+.pup-ear-l {
+  transform-origin: 19px 16px;
+}
+
+.pup-ear-r {
+  transform-origin: 45px 16px;
+}
+
+.puppy-eye-btn.is-hovered:not(.is-covering) .pup-ear-l {
+  transform: rotate(-6deg);
+}
+
+.puppy-eye-btn.is-hovered:not(.is-covering) .pup-ear-r {
+  transform: rotate(6deg);
+}
+
+.puppy-eye-btn.is-covering .pup-ear-l {
+  transform: rotate(8deg) translate(1px, 1.5px);
+}
+
+.puppy-eye-btn.is-covering .pup-ear-r {
+  transform: rotate(-7deg) translate(-1px, 1.5px);
+}
+
+.pup-face {
+  fill: #FFFDF8;
+  stroke: var(--ink);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.pup-forehead-patch {
+  fill: #F2DBC0;
+}
+
+.pup-brow {
+  fill: #CF9B68;
+}
+
+.pup-blush {
+  fill: #F6B2AC;
+  opacity: 0.62;
+  transition: opacity 200ms ease;
+}
+
+.puppy-eye-btn.is-covering .pup-blush {
+  opacity: 0.92;
+}
+
+.pup-eyes-open {
+  transform-origin: 32px 26.6px;
+  transition: opacity 110ms ease, transform 110ms ease;
+}
+
+.pup-eyes-open.is-blinking {
+  transform: scaleY(0.1);
+}
+
+.puppy-eye-btn.is-covering .pup-eyes-open {
+  opacity: 0;
+}
+
+.pup-eyes-shut {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.puppy-eye-btn.is-covering .pup-eyes-shut {
+  opacity: 1;
+}
+
+.pup-tongue {
+  fill: #F28B88;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  transform-origin: 32px 37.2px;
+  transform: scaleY(0);
+  opacity: 0;
+  transition: transform 180ms cubic-bezier(0.34, 1.45, 0.64, 1), opacity 140ms ease;
+}
+
+.puppy-eye-btn.is-hovered:not(.is-covering) .pup-tongue {
+  transform: scaleY(1);
+  opacity: 1;
+}
+
+/* 单只右前爪抬起横搭在鼻梁与双眼上 */
+.pup-paw-cover {
+  transform-origin: 47px 46px;
+  opacity: 0;
+  transform: translate(6px, 16px) rotate(36deg) scale(0.84);
+  transition: transform 300ms cubic-bezier(0.34, 1.38, 0.64, 1), opacity 160ms ease;
+  pointer-events: none;
+}
+
+.pup-paw-arm {
+  fill: #FFFDF8;
+  stroke: var(--ink);
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.puppy-eye-btn.is-covering .pup-paw-cover {
+  opacity: 1;
+  transform: translate(0, 0) rotate(0deg) scale(1);
+}
+
+.puppy-eye-btn.is-covering.is-hovered .pup-paw-cover {
+  transform: translate(-0.8px, 0.4px) rotate(-2.2deg) scale(1.02);
+}
+
+.pup-paw-rest-r {
+  transform-origin: 46px 46px;
+  transition: opacity 150ms ease, transform 200ms ease;
+}
+
+.puppy-eye-btn.is-covering .pup-paw-rest-r {
+  opacity: 0;
+  transform: translateY(-5px) scale(0.75);
 }
 
 /* 顶部4格盈亏看板（纯白纸面 + 墨黑描边，去除多余彩点） */

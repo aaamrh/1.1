@@ -177,6 +177,7 @@ class TestV10Strategy(unittest.TestCase):
             for mod_path in (
                 "/static/app.js",
                 "/static/components/KpiBoard.js",
+                "/static/components/PuppyEye.js",
                 "/static/components/ProfitChart.js",
                 "/static/components/HudBar.js",
                 "/static/styles/components.css",

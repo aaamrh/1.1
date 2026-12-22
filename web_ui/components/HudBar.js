@@ -1,16 +1,10 @@
-import {
-  EYE_CLOSED_SVG,
-  EYE_OPEN_SVG,
-  isMarketTradingNow,
-  isPrivacyHidden,
-} from '../utils/format.js';
+import { isMarketTradingNow } from '../utils/format.js';
 
 export class HudBar {
-  constructor({ noticeMount, pillMount, onManualRefresh, onTogglePrivacy }) {
+  constructor({ noticeMount, pillMount, onManualRefresh }) {
     this.noticeMount = noticeMount;
     this.pillMount = pillMount;
     this.onManualRefresh = onManualRefresh;
-    this.onTogglePrivacy = onTogglePrivacy;
     this.autoRefreshEnabled = true;
     this.secondsLeft = 60;
     this.latestQuoteTime = '';
@@ -42,9 +36,6 @@ export class HudBar {
         <button type="button" class="hud-auto-chip" id="autoToggleBtn" title="交易时段1分钟自动刷新">
           <span id="countdownText">--</span>
         </button>
-        <button type="button" class="hud-eye-btn" id="hudPrivacyBtn" title="隐藏或显示金额与标的代码">
-          ${EYE_OPEN_SVG}
-        </button>
         <button type="button" class="hud-refresh-btn" id="refreshBtn" title="立即刷新最新价格">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 0 0-15.36-6.36L3 8"/>
@@ -57,22 +48,9 @@ export class HudBar {
     `;
 
     document.getElementById('autoToggleBtn').addEventListener('click', () => this.toggleAutoRefresh());
-    document.getElementById('hudPrivacyBtn').addEventListener('click', () => {
-      if (this.onTogglePrivacy) this.onTogglePrivacy();
-    });
     document.getElementById('refreshBtn').addEventListener('click', () => {
       if (this.onManualRefresh) this.onManualRefresh(false);
     });
-    this.syncPrivacyUi();
-  }
-
-  syncPrivacyUi() {
-    const btn = document.getElementById('hudPrivacyBtn');
-    if (!btn) return;
-    const masked = isPrivacyHidden();
-    btn.classList.toggle('is-masked', masked);
-    btn.innerHTML = masked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
-    btn.title = masked ? '当前已隐藏金额与标的代码（点击恢复显示）' : '隐藏金额与标的代码（仅保留收益率）';
   }
 
   setRefreshBusy(busy) {
