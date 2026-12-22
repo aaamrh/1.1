@@ -11,6 +11,23 @@ import {
 } from '../utils/format.js';
 
 const CHECK_ICON_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const LEAD_OK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const LEAD_ACT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>`;
+
+function renderOrderLeadHtml(tone, headlineText, chipText = '', hasBelow = false, animCls = '') {
+  const iconSvg = tone === 'ok' ? LEAD_OK_SVG : LEAD_ACT_SVG;
+  const belowCls = hasBelow ? ' has-below' : '';
+  const chipHtml = chipText ? `<span class="order-lead-chip">${chipText}</span>` : '';
+  return `
+    <div class="order-lead${belowCls}${animCls}">
+      <div class="order-lead-main">
+        <span class="order-lead-icon is-${tone}">${iconSvg}</span>
+        <span class="order-lead-text">${headlineText}</span>
+      </div>
+      ${chipHtml}
+    </div>
+  `;
+}
 
 function renderFlowStepperHtml(steps, animCls = '') {
   if (!steps || steps.length < 2) return '';
@@ -170,22 +187,27 @@ export class OrderPanel {
     const displayHeadline = maskSensitiveText(order.headline);
 
     if (order.status === 'EMPTY') {
-      html += `<div class="status-banner status-warn${e0}">${displayHeadline}</div>`;
+      html += renderOrderLeadHtml('warn', displayHeadline, '', false, e0);
       box.innerHTML = html;
       this.bindPendingEvents(portfolioState, pendingW, savedCash);
       this.bindDividendEvents(pendingDivs);
       return;
     }
 
-    let bCls = 'status-ok';
-    if (order.status === 'REBALANCE' || order.status === 'WITHDRAW_SELL') bCls = 'status-warn';
-    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY' || order.status === 'WITHDRAW_CASH_ONLY') bCls = 'status-buy';
-
-    html += `<div class="status-banner ${bCls}${e0}">${displayHeadline}</div>`;
-
     const hasSells = Boolean(order.sells && order.sells.length > 0);
     const hasBuys = Boolean(order.buys && order.buys.length > 0);
     const hasStop = Boolean(order.stop_alert_code && order.stop_alert_price);
+    const hasBelow = hasSells || hasBuys || hasStop || order.status !== 'HOLD_NO_ACTION';
+
+    let leadTone = 'ok';
+    if (order.status === 'REBALANCE' || order.status === 'WITHDRAW_SELL') leadTone = 'warn';
+    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY' || order.status === 'WITHDRAW_CASH_ONLY') leadTone = 'buy';
+
+    const driftChip = (order.status === 'HOLD_NO_ACTION' && order.drift_pct > 0)
+      ? `仓位差 ${(order.drift_pct * 100).toFixed(1)}% / 10%`
+      : '';
+
+    html += renderOrderLeadHtml(leadTone, displayHeadline, driftChip, hasBelow, e0);
 
     if (order.status === 'WITHDRAW_SELL') {
       const wSteps = [{ label: 'T日 卖出减仓', sub: '锁定待转资金', state: 'active' }];

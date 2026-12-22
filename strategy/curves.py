@@ -10,7 +10,13 @@ from strategy.data import (
     load_live_merged_ret,
 )
 from strategy.engine import BacktestResult
-from strategy.portfolio import PortfolioSnapshot, PortfolioState, list_all_specs
+from strategy.portfolio import (
+    PortfolioSnapshot,
+    PortfolioState,
+    effective_capital_base,
+    list_all_specs,
+    step_unit_nav,
+)
 
 HS300_SPEC = AssetSpec(code="510300", name="沪深300ETF", exchange_prefix="sh")
 
@@ -65,30 +71,6 @@ def _load_raw_close_frame(
     return pd.DataFrame(series_map).sort_index().ffill().dropna()
 
 
-def _compute_unitized_pct_series(points: list[dict], assets_key: str, pct_key: str) -> None:
-    if not points:
-        return
-    nav = 1.0
-    prev_assets = float(points[0]["net_invested"])
-    prev_invested = float(points[0]["net_invested"])
-    for idx, pt in enumerate(points):
-        curr_assets = float(pt[assets_key])
-        curr_invested = float(pt["net_invested"])
-        if idx == 0:
-            denom = curr_invested if curr_invested > 0.0 else 1.0
-            r0 = (curr_assets - curr_invested) / denom
-            nav = 1.0 + r0
-        else:
-            flow = curr_invested - prev_invested
-            base = prev_assets + max(0.0, flow)
-            if base > 0.0:
-                step_ret = (curr_assets - prev_assets - flow) / base
-                nav = nav * (1.0 + step_ret)
-        pt[pct_key] = round(nav - 1.0, 6)
-        prev_assets = curr_assets
-        prev_invested = curr_invested
-
-
 def _aggregate_daily_points(daily_pts: list[dict], period: str) -> list[dict]:
     if not daily_pts or len(daily_pts) <= 2:
         return list(daily_pts)
@@ -124,7 +106,7 @@ def build_profit_calendar(daily_pts: list[dict]) -> dict:
         curr_inv = float(pt["net_invested"])
         flow = curr_inv - prev_inv
         day_pnl = round((curr_assets - prev_assets) - flow, 2)
-        denom = prev_assets + max(0.0, flow)
+        denom = effective_capital_base(prev_assets, flow)
         day_ret = (day_pnl / denom) if denom > 0.0 else 0.0
 
         prev_assets = curr_assets
@@ -272,15 +254,16 @@ def build_account_profit_curve(
             "net_invested": init_inv,
             "pnl": 0.0,
             "pnl_pct": 0.0,
-            "hs300_assets": init_inv,
-            "hs300_pnl": 0.0,
             "hs300_pnl_pct": 0.0,
             "note": "投入本金起算点",
         }
     ]
 
-    shadow_300_assets = init_inv
-    prev_inv_track = init_inv
+    nav_acct = 1.0
+    cur_acct_assets = init_inv
+    cur_acct_inv = init_inv
+    snap_idx = 0
+    nav_300 = 1.0
 
     if first_date and first_date < live_date:
         close_df = _load_raw_close_frame(cfg, start_date=first_date, cache_dir=cache_dir)
@@ -302,6 +285,15 @@ def build_account_profit_curve(
             if active_snap is None:
                 continue
 
+            while snap_idx < len(snaps) and snaps[snap_idx].saved_date[:10] <= d_str:
+                sn_item = snaps[snap_idx]
+                sn_a = float(sn_item.total_assets)
+                sn_i = float(sn_item.net_invested)
+                nav_acct = step_unit_nav(nav_acct, cur_acct_assets, cur_acct_inv, sn_a, sn_i)
+                cur_acct_assets = sn_a
+                cur_acct_inv = sn_i
+                snap_idx += 1
+
             row_prices = close_df.loc[dt_idx]
             if len(active_snap.holdings) > 0:
                 day_val = sum(active_snap.holdings.get(s.code, 0) * float(row_prices[s.code]) for s in specs)
@@ -315,14 +307,13 @@ def build_account_profit_curve(
                 day_assets = round(active_snap.total_assets, 2)
                 day_inv = round(active_snap.net_invested, 2)
 
-            flow = day_inv - prev_inv_track
+            nav_acct = step_unit_nav(nav_acct, cur_acct_assets, cur_acct_inv, day_assets, day_inv)
+            cur_acct_assets = day_assets
+            cur_acct_inv = day_inv
+
             r_day_300 = float(r300_series.loc[dt_idx]) if (started_300 and dt_idx in r300_series.index) else 0.0
             started_300 = True
-            shadow_300_assets = max(
-                0.0,
-                (shadow_300_assets + max(0.0, flow)) * (1.0 + r_day_300) + min(0.0, flow),
-            )
-            prev_inv_track = day_inv
+            nav_300 = max(0.0001, nav_300 * (1.0 + r_day_300))
 
             daily_pts.append(
                 {
@@ -331,20 +322,24 @@ def build_account_profit_curve(
                     "total_assets": day_assets,
                     "net_invested": day_inv,
                     "pnl": round(day_assets - day_inv, 2),
-                    "pnl_pct": 0.0,
-                    "hs300_assets": round(shadow_300_assets, 2),
-                    "hs300_pnl": round(shadow_300_assets - day_inv, 2),
-                    "hs300_pnl_pct": 0.0,
+                    "pnl_pct": round(nav_acct - 1.0, 6),
+                    "hs300_pnl_pct": round(nav_300 - 1.0, 6),
                     "note": "当日收盘估值",
                 }
             )
 
-    flow_live = live_net_invested - prev_inv_track
+    while snap_idx < len(snaps):
+        sn_item = snaps[snap_idx]
+        sn_a = float(sn_item.total_assets)
+        sn_i = float(sn_item.net_invested)
+        nav_acct = step_unit_nav(nav_acct, cur_acct_assets, cur_acct_inv, sn_a, sn_i)
+        cur_acct_assets = sn_a
+        cur_acct_inv = sn_i
+        snap_idx += 1
+
+    nav_acct = step_unit_nav(nav_acct, cur_acct_assets, cur_acct_inv, live_total_assets, live_net_invested)
     r_live_300 = float(q300.day_change_pct)
-    shadow_300_live = round(
-        max(0.0, (shadow_300_assets + max(0.0, flow_live)) * (1.0 + r_live_300) + min(0.0, flow_live)),
-        2,
-    )
+    nav_300_live = max(0.0001, nav_300 * (1.0 + r_live_300))
 
     daily_pts.append(
         {
@@ -353,15 +348,11 @@ def build_account_profit_curve(
             "total_assets": live_total_assets,
             "net_invested": live_net_invested,
             "pnl": round(live_total_assets - live_net_invested, 2),
-            "pnl_pct": 0.0,
-            "hs300_assets": shadow_300_live,
-            "hs300_pnl": round(shadow_300_live - live_net_invested, 2),
-            "hs300_pnl_pct": 0.0,
+            "pnl_pct": round(nav_acct - 1.0, 6),
+            "hs300_pnl_pct": round(nav_300_live - 1.0, 6),
             "note": "当日最新估值",
         }
     )
-    _compute_unitized_pct_series(daily_pts, "total_assets", "pnl_pct")
-    _compute_unitized_pct_series(daily_pts, "hs300_assets", "hs300_pnl_pct")
 
     monthly_pts = _aggregate_daily_points(daily_pts, "monthly")
     yearly_pts = _aggregate_daily_points(daily_pts, "yearly")

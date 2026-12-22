@@ -12,6 +12,7 @@ from strategy import (
     build_benchmark_12y_curve,
     build_profit_calendar,
     build_rebalance_order,
+    compute_unitized_return_pct,
     evaluate_account_dividends,
     evaluate_period,
     fetch_live_quotes,
@@ -292,7 +293,7 @@ class TestV10Strategy(unittest.TestCase):
             last_pt = curve_before["points"][-1]
             self.assertAlmostEqual(last_pt["pnl"], -fee, places=1)
 
-            # 修改单只 ETF 的成本单价不应改变账户真实总净收益曲线
+            # 修改单只 ETF 的成本单价不应改变账户总净收益曲线
             state_cost_edited = save_portfolio(
                 V1_0_CONFIG,
                 holdings=holdings,
@@ -308,7 +309,7 @@ class TestV10Strategy(unittest.TestCase):
                 places=2,
             )
 
-            # 新转入 5000 元工资后，总资产与累计投入本金同步增加 5000 元，净收益曲线不产生虚假跳涨
+            # 新转入 5000 元工资后，总资产与累计投入本金同步增加 5000 元，净收益曲线不产生异常跳涨
             state_topup = save_portfolio(
                 V1_0_CONFIG,
                 holdings=holdings,
@@ -540,7 +541,7 @@ class TestV10Strategy(unittest.TestCase):
             self.assertAlmostEqual(dup_claim.available_cash, 648.24, places=2)
             self.assertEqual(len(dup_claim.claimed_dividends), 1)
 
-        # 验证盈亏日历：新转入本金 5000 元当天，单日盈亏只统计真实涨跌，不把 5000 元本金误算为当日收益
+        # 验证盈亏日历：新转入本金 5000 元当天，单日盈亏只统计市场涨跌，不把 5000 元本金误算为当日收益
         sample_daily = [
             {"date": "2026-12-01 基准", "total_assets": 10000.0, "net_invested": 10000.0},
             {"date": "2026-12-01", "total_assets": 10025.0, "net_invested": 10000.0},
@@ -556,6 +557,79 @@ class TestV10Strategy(unittest.TestCase):
         self.assertEqual(m_dec["loss_days"], 1)
         self.assertEqual(len(cal["years"]), 1)
         self.assertAlmostEqual(cal["years"][0]["pnl"], 15.0, places=2)
+
+    def test_unitized_nav_return_with_deposits_and_withdrawals(self) -> None:
+        from strategy.portfolio import PortfolioSnapshot, PortfolioState
+
+        # 1) 初始投入 10,000 元，涨 +10% 至 11,000 元 -> 净值收益率 +10.00%
+        sn0 = PortfolioSnapshot(
+            saved_date="2026-10-08 14:55:00",
+            net_invested=10000.0,
+            total_assets=10000.0,
+            total_pnl=0.0,
+            total_pnl_pct=0.0,
+        )
+        r_before_deposit = compute_unitized_return_pct([sn0], current_assets=11000.0, current_invested=10000.0)
+        self.assertAlmostEqual(r_before_deposit, 0.10, places=6)
+
+        # 2) 转入工资 +50,000 元（总资产 61,000，净本金 60,000）-> 净值收益率仍保持 +10.00% 不被稀释
+        sn1 = PortfolioSnapshot(
+            saved_date="2026-11-05 14:55:00",
+            net_invested=60000.0,
+            total_assets=61000.0,
+            total_pnl=1000.0,
+            total_pnl_pct=0.10,
+        )
+        r_at_deposit = compute_unitized_return_pct([sn0, sn1], current_assets=61000.0, current_invested=60000.0)
+        self.assertAlmostEqual(r_at_deposit, 0.10, places=6)
+
+        # 3) 61,000 元在场资产上涨 +1%（赚 610 元至 61,610 元）-> 复利净值 1.10 * 1.01 - 1 = +11.10%
+        r_after_gain = compute_unitized_return_pct([sn0, sn1], current_assets=61610.0, current_invested=60000.0)
+        self.assertAlmostEqual(r_after_gain, 0.111, places=6)
+
+        # 4) 减仓并银证转出 -30,000 元（总资产 31,610，净本金 30,000）-> 净值收益率保持 +11.10% 不被放大
+        sn2 = PortfolioSnapshot(
+            saved_date="2026-12-01 10:15:00",
+            net_invested=30000.0,
+            total_assets=31610.0,
+            total_pnl=1610.0,
+            total_pnl_pct=0.111,
+        )
+        r_at_withdraw = compute_unitized_return_pct([sn0, sn1, sn2], current_assets=31610.0, current_invested=30000.0)
+        self.assertAlmostEqual(r_at_withdraw, 0.111, places=6)
+
+        # 5) 留存在场的 31,610 元上涨 +2%（赚 632.20 元至 32,242.20 元）-> 复利净值 1.111 * 1.02 - 1 = +13.322%
+        r_after_withdraw_gain = compute_unitized_return_pct(
+            [sn0, sn1, sn2], current_assets=32242.20, current_invested=30000.0
+        )
+        self.assertAlmostEqual(r_after_withdraw_gain, 1.111 * 1.02 - 1.0, places=6)
+
+        # 6) 校验 build_account_profit_curve 与 build_rebalance_order 顶栏 KPI 净值收益率完全一致
+        specs = list_all_specs(V1_0_CONFIG)
+        quotes = fetch_live_quotes(specs)
+        p_bond = quotes["511220"].price
+        bond_sh = 2000
+        rem_cash = round(32242.20 - bond_sh * p_bond, 2)
+        st_live = PortfolioState(
+            holdings={"512890": 0, "159915": 0, "518880": 0, "511220": bond_sh},
+            available_cash=rem_cash,
+            net_invested_capital=30000.0,
+            history=[sn0, sn1, sn2],
+            updated_at="2026-12-01 10:15:00",
+        )
+        curve_live = build_account_profit_curve(V1_0_CONFIG, st_live, quotes)
+        order_live = build_rebalance_order(
+            self.bt,
+            holdings=st_live.holdings,
+            available_cash=st_live.available_cash,
+            added_capital=0.0,
+            saved_state=st_live,
+            quotes=quotes,
+        )
+        self.assertAlmostEqual(curve_live["points"][-1]["pnl_pct"], r_after_withdraw_gain, places=5)
+        self.assertAlmostEqual(order_live.pnl.total_pnl_pct, curve_live["points"][-1]["pnl_pct"], places=5)
+        self.assertIn("hs300_pnl_pct", curve_live["points"][-1])
+        self.assertNotIn("hs300_pnl", curve_live["points"][-1])
 
 
 if __name__ == "__main__":

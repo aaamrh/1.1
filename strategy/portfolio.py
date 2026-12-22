@@ -112,6 +112,7 @@ class RebalanceOrder:
     rows: list[PositionRow]
     investable_cash: float = 0.0
     locked_cash: float = 0.0
+    drift_pct: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -119,6 +120,51 @@ class RebalanceOrder:
 
 def list_all_specs(cfg: StrategyConfig) -> tuple[AssetSpec, ...]:
     return (cfg.core_dividend, *cfg.trend_candidates, cfg.defensive_bond)
+
+
+def effective_capital_base(prev_assets: float, flow: float) -> float:
+    if flow >= 0.0:
+        return prev_assets if prev_assets > 0.0 else flow
+    rem = prev_assets + flow
+    return rem if rem > 0.0 else prev_assets
+
+
+def step_unit_nav(
+    nav: float,
+    prev_assets: float,
+    prev_inv: float,
+    next_assets: float,
+    next_inv: float,
+) -> float:
+    flow = next_inv - prev_inv
+    step_pnl = (next_assets - prev_assets) - flow
+    base = prev_assets if prev_assets > 0.0 else max(0.0, flow)
+    if base > 0.0:
+        return max(0.0001, nav * (1.0 + step_pnl / base))
+    return nav
+
+
+def compute_unitized_return_pct(
+    history: list[PortfolioSnapshot],
+    current_assets: float,
+    current_invested: float,
+) -> float:
+    if not history:
+        denom = current_invested if current_invested > 0.0 else (current_assets if current_assets > 0.0 else 1.0)
+        return (current_assets - current_invested) / denom if denom > 0.0 else 0.0
+    snaps = sorted(history, key=lambda x: x.saved_date)
+    nav = 1.0
+    init_inv = float(snaps[0].net_invested)
+    prev_assets = init_inv
+    prev_inv = init_inv
+    for sn in snaps:
+        ca = float(sn.total_assets)
+        ci = float(sn.net_invested)
+        nav = step_unit_nav(nav, prev_assets, prev_inv, ca, ci)
+        prev_assets = ca
+        prev_inv = ci
+    nav = step_unit_nav(nav, prev_assets, prev_inv, float(current_assets), float(current_invested))
+    return nav - 1.0
 
 
 def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> PortfolioState:
@@ -247,6 +293,27 @@ def save_portfolio(
 
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     hist = list(prev.history)
+    if not record_snapshot and net_invested_capital is not None and len(hist) > 0:
+        calib_diff = round(eff_invested - prev.net_invested_capital, 2)
+        if abs(calib_diff) > 1e-6:
+            rebased_hist: list[PortfolioSnapshot] = []
+            for sn in hist:
+                adj_inv = round(sn.net_invested + calib_diff, 2)
+                adj_pnl = round(sn.total_assets - adj_inv, 2)
+                adj_pct = round(compute_unitized_return_pct(rebased_hist, sn.total_assets, adj_inv), 6)
+                rebased_hist.append(
+                    PortfolioSnapshot(
+                        saved_date=sn.saved_date,
+                        net_invested=adj_inv,
+                        total_assets=sn.total_assets,
+                        total_pnl=adj_pnl,
+                        total_pnl_pct=adj_pct,
+                        trade_summary=sn.trade_summary,
+                        holdings=dict(sn.holdings),
+                        available_cash=sn.available_cash,
+                    )
+                )
+            hist = rebased_hist
     if record_snapshot and prices_ref:
         sells_desc: list[str] = []
         buys_desc: list[str] = []
@@ -269,8 +336,7 @@ def save_portfolio(
 
         tot_assets = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
         tot_pnl = round(tot_assets - eff_invested, 2)
-        denom_inv = eff_invested if eff_invested > 0.0 else (tot_assets if tot_assets > 0.0 else 1.0)
-        tot_pct = round(tot_pnl / denom_inv, 6)
+        tot_pct = round(compute_unitized_return_pct(hist, tot_assets, eff_invested), 6)
         snap = PortfolioSnapshot(
             saved_date=stamp,
             net_invested=eff_invested,
@@ -512,10 +578,24 @@ def build_rebalance_order(
 
     effective_invested = base_invested + add_cap
     total_pnl = account_total_cap - effective_invested
-    pct_denom = base_invested if base_invested > 0.0 else (existing_total if existing_total > 0.0 else 1.0)
-    if add_cap > 0.0:
-        pct_denom = effective_invested if effective_invested > 0.0 else 1.0
-    total_pnl_pct = total_pnl / pct_denom if pct_denom > 0.0 else 0.0
+    ref_hist = list(saved_state.history) if saved_state is not None else []
+    if net_invested_override is not None and saved_state is not None and len(ref_hist) > 0:
+        ov_diff = float(net_invested_override) - saved_state.net_invested_capital
+        if abs(ov_diff) > 1e-6:
+            ref_hist = [
+                PortfolioSnapshot(
+                    saved_date=sn.saved_date,
+                    net_invested=round(sn.net_invested + ov_diff, 2),
+                    total_assets=sn.total_assets,
+                    total_pnl=round(sn.total_assets - (sn.net_invested + ov_diff), 2),
+                    total_pnl_pct=sn.total_pnl_pct,
+                    trade_summary=sn.trade_summary,
+                    holdings=sn.holdings,
+                    available_cash=sn.available_cash,
+                )
+                for sn in ref_hist
+            ]
+    total_pnl_pct = compute_unitized_return_pct(ref_hist, account_total_cap, effective_invested)
 
     if saved_state is not None and len(saved_state.history) > 0:
         since_last = total_pnl - saved_state.history[-1].total_pnl
@@ -608,12 +688,14 @@ def build_rebalance_order(
             rows=empty_rows,
             investable_cash=0.0,
             locked_cash=0.0,
+            drift_pct=0.0,
         )
 
     fee_rate = cfg.cost_bps / 10000.0
     after_shares: dict[str, int] = {}
     status = ""
     headline = ""
+    reported_drift = 0.0
 
     trend_codes = {a.code for a in cfg.trend_candidates}
     chosen_trend = next((c for c in trend_codes if target_w[c] > 0.0), None)
@@ -719,7 +801,8 @@ def build_rebalance_order(
                 used_topup_branch = True
                 after_shares = dict(clean_h)
                 status = "HOLD_NO_ACTION"
-                headline = f"顺势品种未变（差距 {curr_drift*100:.1f}% < 10%），本月无需买卖{lock_suffix}"
+                reported_drift = round(curr_drift, 4)
+                headline = f"本月无需买卖 · 顺势品种未变{lock_suffix}"
             else:
                 topup_sh = dict(clean_h)
                 rem_cash = investable_cash_pool / (1.0 + fee_rate)
@@ -749,7 +832,8 @@ def build_rebalance_order(
                     added_lots = sum((after_shares[s.code] - clean_h[s.code]) // 100 for s in specs)
                     if added_lots == 0:
                         status = "HOLD_NO_ACTION"
-                        headline = f"顺势品种未变（差距 {drift_after*100:.1f}% < 10%），本月无需买卖{lock_suffix}"
+                        reported_drift = round(drift_after, 4)
+                        headline = f"本月无需买卖 · 顺势品种未变{lock_suffix}"
                     else:
                         status = "CASH_TOPUP_ONLY"
                         headline = f"顺势品种未变，用可投资金补充买入{lock_suffix}"
@@ -864,4 +948,5 @@ def build_rebalance_order(
         rows=rows,
         investable_cash=round(free_existing_cash, 2),
         locked_cash=round(locked_cash, 2),
+        drift_pct=reported_drift,
     )

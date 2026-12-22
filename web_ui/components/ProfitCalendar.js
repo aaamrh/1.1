@@ -172,7 +172,7 @@ export class ProfitCalendar {
         const txtCls = pnlClass(m.pnl);
         const valStr = this.fmtCellVal(m.pnl, m.pnl_pct, false);
         monthsHtml += `
-          <div class="cal-month-box clickable ${boxCls}" data-jump-month="${m.key}" title="点击查看 ${m.key} 每日明细">
+          <div class="cal-month-box clickable ${boxCls}" data-jump-month="${m.key}" title="点击查看 ${m.key} 每日记录">
             <span class="cal-month-name">${m.month_num}月</span>
             <span class="cal-month-val ${txtCls}">${valStr}</span>
           </div>
