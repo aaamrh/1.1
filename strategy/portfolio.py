@@ -163,6 +163,7 @@ def save_portfolio(
     path: str = DEFAULT_PORTFOLIO_PATH,
     net_invested_capital: float | None = None,
     execution_prices: dict[str, float] | None = None,
+    cost_prices_override: dict[str, float] | None = None,
     record_snapshot: bool = False,
 ) -> PortfolioState:
     prev = load_portfolio(cfg, path)
@@ -171,6 +172,7 @@ def save_portfolio(
     clean_cash = round(max(0.0, float(available_cash)), 2)
 
     prices_ref = execution_prices if execution_prices is not None else {}
+    overrides = cost_prices_override if cost_prices_override is not None else {}
     new_costs: dict[str, float] = {}
     for s in specs:
         c = s.code
@@ -178,8 +180,11 @@ def save_portfolio(
         old_cost = prev.cost_prices.get(c, 0.0)
         new_sh = clean_h[c]
         ref_p = float(prices_ref.get(c, 0.0))
+        ov_p = float(overrides.get(c, 0.0)) if c in overrides and overrides[c] is not None else 0.0
         if new_sh == 0:
             new_costs[c] = 0.0
+        elif ov_p > 0.0:
+            new_costs[c] = round(ov_p, 4)
         elif new_sh > old_sh and ref_p > 0.0:
             eff_old_cost = old_cost if (old_sh > 0 and old_cost > 0.0) else ref_p
             avg_c = (old_sh * eff_old_cost + (new_sh - old_sh) * ref_p) / new_sh

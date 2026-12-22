@@ -105,6 +105,17 @@ class TestV10Strategy(unittest.TestCase):
             self.assertEqual(len(saved.history), 1)
             self.assertAlmostEqual(saved.net_invested_capital, 100000.0, places=2)
 
+            # 测试单只品种成本单价校准覆盖
+            saved_adj = save_portfolio(
+                V1_0_CONFIG,
+                holdings=saved.holdings,
+                available_cash=saved.available_cash,
+                path=p_file,
+                cost_prices_override={"512890": 1.255},
+                record_snapshot=False,
+            )
+            self.assertAlmostEqual(saved_adj.cost_prices["512890"], 1.255, places=4)
+
             # 月末新转入 6000 元工资时，累计净盈亏不应将新转入工资误算为投资收益
             before_topup = build_rebalance_order(
                 self.bt,

@@ -116,10 +116,30 @@ INDEX_HTML = """<!DOCTYPE html>
     font-variant-numeric: tabular-nums;
   }
   .refresh-cluster {
+    position: fixed;
+    top: 14px;
+    right: 20px;
+    z-index: 90;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    background: rgba(245, 239, 230, 0.92);
+    backdrop-filter: blur(8px);
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(26, 26, 26, 0.16);
+    box-shadow: 0 4px 14px rgba(26, 26, 26, 0.08);
+  }
+  @media (max-width: 960px) {
+    .refresh-cluster {
+      position: static;
+      background: transparent;
+      backdrop-filter: none;
+      padding: 0;
+      border: none;
+      box-shadow: none;
+    }
   }
   .quote-clock {
     display: inline-flex;
@@ -296,12 +316,9 @@ INDEX_HTML = """<!DOCTYPE html>
     font-weight: 800;
     color: var(--ink);
   }
-  .win-square {
-    width: 14px;
-    height: 14px;
-    border-radius: 3px;
-    background: var(--cobalt);
-    border: 1.5px solid var(--ink);
+  .win-spacer {
+    width: 50px;
+    flex-shrink: 0;
   }
   .win-body {
     padding: 18px 20px;
@@ -332,8 +349,32 @@ INDEX_HTML = """<!DOCTYPE html>
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding: 11px 4px;
+    padding: 11px 8px;
     border-bottom: 1.5px solid var(--line-light);
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  .etf-item-row.is-held {
+    background: #FFF9EB;
+    border-radius: 9px;
+  }
+  .etf-item-row.is-empty {
+    opacity: 0.72;
+  }
+  .etf-item-row.is-empty:focus-within {
+    opacity: 1;
+  }
+  .held-badge {
+    display: inline-block;
+    background: var(--mint);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 6px;
+    border: 1.5px solid var(--ink);
+    box-shadow: 1.5px 1.5px 0px var(--ink);
+    margin-left: 4px;
+    line-height: 1.35;
   }
   .etf-identity {
     display: flex;
@@ -509,7 +550,7 @@ INDEX_HTML = """<!DOCTYPE html>
   /* 轻提示 Toast */
   .toast-pill {
     position: fixed;
-    top: 20px;
+    top: 68px;
     right: 24px;
     display: none;
     background: var(--ink);
@@ -660,7 +701,7 @@ INDEX_HTML = """<!DOCTYPE html>
           <span class="win-dot dot-g"></span>
         </div>
         <span class="win-title">我的持仓股数与资金账本</span>
-        <span class="win-square"></span>
+        <span class="win-spacer"></span>
       </div>
       <div class="win-body">
         <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“本月新增转入本金”填入投入金额即可。</div>
@@ -694,7 +735,7 @@ INDEX_HTML = """<!DOCTYPE html>
           <span class="win-dot dot-g"></span>
         </div>
         <span class="win-title">本月执行结论与分步操作单（信号基准日：<span id="asOfDate">--</span>）</span>
-        <span class="win-square"></span>
+        <span class="win-spacer"></span>
       </div>
       <div class="win-body" id="planResultBox">
         <div class="hint-bar">正在核算当前最优买卖方案...</div>
@@ -714,10 +755,18 @@ INDEX_HTML = """<!DOCTYPE html>
         <button class="tab-pill active" id="tabBtnCompare" onclick="switchTab('compare')">四只ETF持仓盈亏与对照表</button>
         <button class="tab-pill" id="tabBtnHistory" onclick="switchTab('history')">已确认成交记录 (<span id="histCount">0</span>)</button>
       </div>
-      <span class="win-square"></span>
+      <span class="win-spacer"></span>
     </div>
 
-    <div class="win-body" id="paneCompare" style="overflow-x:auto; padding:12px 20px;">
+    <div class="win-body" id="paneCompare" style="position:relative; overflow-x:auto; padding:12px 20px;">
+      <div class="popconfirm" id="costPopBox" style="left:220px; right:auto; bottom:auto; top:12px;">
+        <div class="popconfirm-title" id="costPopTitle">校准成本单价</div>
+        <input type="number" id="costPopInput" min="0.001" step="0.001" style="width:100%; text-align:left;">
+        <div class="popconfirm-actions">
+          <button class="btn-mini btn-mini-cancel" onclick="closeCostPop()">取消</button>
+          <button class="btn-mini btn-mini-ok" onclick="confirmCostPrice()">确定保存</button>
+        </div>
+      </div>
       <table>
         <thead>
           <tr>
@@ -766,6 +815,7 @@ let appSpecs = [];
 let latestQuotes = {};
 let savedPortfolio = null;
 let lastOrder = null;
+let editingCostCode = '';
 let secondsLeft = 60;
 let timerHandle = null;
 
@@ -816,14 +866,17 @@ function renderHoldingsForm(specs, holdings, quotes) {
     const chg = q.day_change_pct || 0;
     const cls = pnlClass(chg);
     const dotColor = ROLE_COLORS[sp.code] || '#1A1A1A';
+    const isHeld = sh > 0;
+    const badgeHtml = isHeld ? `<span class="held-badge">持仓中</span>` : '';
 
     const div = document.createElement('div');
-    div.className = 'etf-item-row';
+    div.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
     div.innerHTML = `
       <div>
         <div class="etf-identity">
           <span class="role-dot" style="background:${dotColor};"></span>
           <span>${sp.code} ${sp.name}</span>
+          ${badgeHtml}
         </div>
         <div class="etf-sub-line">
           ¥${p.toFixed(3)} <span class="${cls}" style="margin-left:4px;">${fmtPct(chg)}</span>
@@ -1003,15 +1056,20 @@ function renderOrder(order, historyList) {
     }
     const dayCls = pnlClass(r.day_change_pct);
     const holdCls = pnlClass(r.holding_pnl);
-    const costText = r.current_shares > 0 ? '¥' + r.cost_price.toFixed(3) : '--';
-    const holdPnlText = r.current_shares > 0
+    const isHeld = r.current_shares > 0;
+    const heldTag = isHeld ? ` <span class="held-badge">持仓中</span>` : '';
+    const costText = isHeld
+      ? `¥${r.cost_price.toFixed(3)} <button class="tiny-link" style="margin-left:4px;" onclick="openCostPop('${r.code}', '${r.name}', ${r.cost_price})">修改</button>`
+      : '--';
+    const holdPnlText = isHeld
       ? `${fmtMoney(r.holding_pnl, true)} (${fmtPct(r.holding_pnl_pct)})`
       : '--';
 
     const tr = document.createElement('tr');
+    if (isHeld) tr.style.background = '#FFFDF6';
     tr.innerHTML = `
       <td><strong>${r.code}</strong></td>
-      <td>${r.name}</td>
+      <td>${r.name}${heldTag}</td>
       <td>¥${r.latest_price.toFixed(3)} <span class="${dayCls}">(${fmtPct(r.day_change_pct)})</span></td>
       <td>${costText}</td>
       <td class="${holdCls}">${holdPnlText}</td>
@@ -1045,6 +1103,40 @@ function toggleBasePop() {
 }
 function closeBasePop() {
   document.getElementById('basePopBox').classList.remove('open');
+}
+function openCostPop(code, name, currCost) {
+  editingCostCode = code;
+  document.getElementById('costPopTitle').textContent = `校准 ${code} ${name} 成本单价（元）`;
+  document.getElementById('costPopInput').value = Number(currCost).toFixed(3);
+  document.getElementById('costPopBox').classList.add('open');
+}
+function closeCostPop() {
+  document.getElementById('costPopBox').classList.remove('open');
+}
+
+async function confirmCostPrice() {
+  if (!editingCostCode) return;
+  const val = parseFloat(document.getElementById('costPopInput').value || '0');
+  if (isNaN(val) || val <= 0) return;
+  const curr = collectFormInputs();
+  const overrides = {};
+  overrides[editingCostCode] = val;
+  const res = await fetch('/api/save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      holdings: curr.holdings,
+      available_cash: curr.available_cash,
+      cost_prices_override: overrides,
+      record_snapshot: false,
+      push_git: true
+    })
+  });
+  const respData = await res.json();
+  savedPortfolio = respData.portfolio;
+  closeCostPop();
+  showToast(respData.git_sync ? respData.git_sync.message : '成本单价已更新');
+  await computePlan();
 }
 
 async function confirmBaseInvested() {
@@ -1358,6 +1450,7 @@ def create_http_server(
                     path=ctx.portfolio_path,
                     net_invested_capital=net_arg,
                     execution_prices=exec_prices,
+                    cost_prices_override=data.get("cost_prices_override"),
                     record_snapshot=bool(data.get("record_snapshot", False)),
                 )
                 if bool(data.get("push_git", False)):
