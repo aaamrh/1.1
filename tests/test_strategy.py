@@ -227,6 +227,8 @@ class TestV10Strategy(unittest.TestCase):
             self.assertAlmostEqual(loaded_b.available_cash, 61.0, places=2)
             self.assertAlmostEqual(loaded_b.net_invested_capital, 100000.0, places=2)
             self.assertEqual(len(loaded_b.history), 1)
+            self.assertIn("买入 512890", loaded_b.history[0].trade_summary)
+            self.assertIn("买入 511220", loaded_b.history[0].trade_summary)
 
 
 if __name__ == "__main__":

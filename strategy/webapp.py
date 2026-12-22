@@ -672,11 +672,11 @@ INDEX_HTML = """<!DOCTYPE html>
           </div>
         </div>
 
-        <button class="btn btn-cobalt" onclick="computePlan()">规划本月买卖操作单（仅试算 · 不改账本不提交 Git）</button>
+        <button class="btn btn-cobalt" onclick="computePlan()">生成操作单（仅试算 · 未确认买入前不记录）</button>
 
         <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:12px; font-weight:700; color:var(--muted);">平时点击上方仅试算 · 真正交易后再归档推送</span>
-          <button class="btn btn-ink" onclick="saveManualInputs()">保存输入并推送 Git</button>
+          <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真买了在右侧点确认</span>
+          <button class="btn btn-ink" onclick="saveManualInputs()">手动校准持仓并同步 Git</button>
         </div>
       </div>
     </div>
@@ -736,15 +736,15 @@ INDEX_HTML = """<!DOCTYPE html>
         <span class="win-dot dot-y"></span>
         <span class="win-dot dot-g"></span>
       </div>
-      <span class="win-title">历次成交保存的资产与累计盈亏记录</span>
+      <span class="win-title">已确认成交的正式交易与盈亏记录（未确认的试算不记录）</span>
       <span class="win-square"></span>
     </div>
     <div class="win-body" style="overflow-x:auto; padding:12px 18px;">
       <table>
         <thead>
           <tr>
-            <th>保存日期</th>
-            <th>说明</th>
+            <th>确认成交时间</th>
+            <th>本次仓位变动内容</th>
             <th>累计投入总本金</th>
             <th>当时账户总资产</th>
             <th>累计净收益 / 亏损</th>
@@ -895,10 +895,11 @@ function renderKpiAndHistory(pnl, historyList) {
   const rev = [...historyList].reverse();
   rev.forEach(item => {
     const cls = pnlClass(item.total_pnl);
+    const desc = item.trade_summary || '确认更新持仓';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${item.saved_date}</strong></td>
-      <td>成交持仓归档</td>
+      <td>${desc}</td>
       <td>${fmtMoney(item.net_invested)}</td>
       <td><strong>${fmtMoney(item.total_assets)}</strong></td>
       <td class="${cls}">${fmtMoney(item.total_pnl, true)}</td>
@@ -965,7 +966,7 @@ function renderOrder(order, historyList) {
         <div style="font-size:13px; font-weight:700;">
           真正交易完成后，预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong>，累计本金记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
         </div>
-        <button class="btn btn-coral" onclick="openCommitPop()">已完成真正交易，保存持仓并推送 Git</button>
+        <button class="btn btn-coral" onclick="openCommitPop()">我已按单确认买入/卖出（记录新仓位并同步 Git）</button>
 
         <div class="popconfirm" id="commitPopBox" style="width:320px;">
           <div class="popconfirm-title">确认已完成交易并同步到 GitHub？</div>

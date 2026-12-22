@@ -21,6 +21,7 @@ class PortfolioSnapshot:
     total_assets: float
     total_pnl: float
     total_pnl_pct: float
+    trade_summary: str = ""
 
 
 @dataclass
@@ -140,6 +141,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
             total_assets=float(item.get("total_assets", 0.0)),
             total_pnl=float(item.get("total_pnl", 0.0)),
             total_pnl_pct=float(item.get("total_pnl_pct", 0.0)),
+            trade_summary=str(item.get("trade_summary", "")),
         )
         for item in hist_raw
     ]
@@ -197,22 +199,30 @@ def save_portfolio(
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     hist = list(prev.history)
     if record_snapshot and prices_ref:
+        sells_desc: list[str] = []
+        buys_desc: list[str] = []
+        for s in specs:
+            diff_sh = clean_h[s.code] - prev.holdings.get(s.code, 0)
+            if diff_sh < 0:
+                sells_desc.append(f"卖出 {s.code}{s.name} {-diff_sh // 100}手")
+            elif diff_sh > 0:
+                buys_desc.append(f"买入 {s.code}{s.name} {diff_sh // 100}手")
+        parts = sells_desc + buys_desc
+        summary_text = "；".join(parts) if parts else "确认更新持仓与现金"
+
         tot_assets = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
         tot_pnl = round(tot_assets - eff_invested, 2)
         tot_pct = round(tot_pnl / eff_invested, 6) if eff_invested > 0.0 else 0.0
         snap = PortfolioSnapshot(
-            saved_date=stamp[:16],
+            saved_date=stamp,
             net_invested=eff_invested,
             total_assets=tot_assets,
             total_pnl=tot_pnl,
             total_pnl_pct=tot_pct,
+            trade_summary=summary_text,
         )
-        day_prefix = stamp[:10]
-        if hist and hist[-1].saved_date.startswith(day_prefix):
-            hist[-1] = snap
-        else:
-            hist.append(snap)
-        hist = hist[-60:]
+        hist.append(snap)
+        hist = hist[-120:]
 
     state = PortfolioState(
         holdings=clean_h,
