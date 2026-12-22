@@ -81,6 +81,29 @@
   color: var(--muted);
 }
 
+.hud-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  outline: none;
+}
+
+.hud-eye-btn:hover {
+  background: var(--paper-soft);
+}
+
+.hud-eye-btn.is-masked {
+  background: var(--ink);
+  color: #FFFFFF;
+}
+
 .hud-refresh-btn {
   display: inline-flex;
   align-items: center;
@@ -383,6 +406,44 @@
   border-bottom-color: var(--mint);
 }
 
+.copy-code.is-masked .copy-code-text {
+  border-bottom-color: transparent;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+
+.copy-code.is-masked:hover .copy-code-text {
+  color: var(--muted);
+  border-bottom-color: transparent;
+}
+
+.kpi-eye-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.kpi-eye-btn:hover {
+  color: var(--ink);
+  background: var(--paper-soft);
+  border-color: #D5CEC2;
+}
+
+.kpi-eye-btn.is-masked {
+  color: var(--ink);
+  background: var(--amber-soft);
+  border-color: #E2BE72;
+}
+
 /* 顶部4格盈亏看板（纯白纸面 + 墨黑描边，去除多余彩点） */
 .kpi-grid {
   position: relative;
@@ -591,6 +652,11 @@
 
 .seg-btn:hover:not(.active):not(.active-bench) {
   color: var(--ink);
+}
+
+.seg-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 
 .seg-btn.active,

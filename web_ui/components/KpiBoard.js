@@ -1,8 +1,11 @@
 import {
+  EYE_CLOSED_SVG,
+  EYE_OPEN_SVG,
   animateNumber,
   closeAllPopconfirms,
   fmtExactMoney,
   fmtPct,
+  isPrivacyHidden,
   openPopconfirmById,
   pnlClass,
   setButtonBusy,
@@ -17,6 +20,8 @@ export class KpiBoard {
     onPlanSellWithdraw,
     onCompleteLockedWithdraw,
     onCancelLockedWithdraw,
+    onTogglePrivacy,
+    onPrivacyNotice,
   }) {
     this.mount = mount;
     this.onConfirmBaseInvested = onConfirmBaseInvested;
@@ -25,6 +30,8 @@ export class KpiBoard {
     this.onPlanSellWithdraw = onPlanSellWithdraw;
     this.onCompleteLockedWithdraw = onCompleteLockedWithdraw;
     this.onCancelLockedWithdraw = onCancelLockedWithdraw;
+    this.onTogglePrivacy = onTogglePrivacy;
+    this.onPrivacyNotice = onPrivacyNotice;
 
     this.currentNetInvested = 0;
     this.currentHoldingsVal = 0;
@@ -39,7 +46,10 @@ export class KpiBoard {
       <div class="kpi-grid" id="kpiGridRoot">
         <div class="kpi-card" id="kpiAssetCard">
           <div class="kpi-label">
-            <span>总资产</span>
+            <span style="display:inline-flex; align-items:center;">
+              <span>总资产</span>
+              <button type="button" class="kpi-eye-btn" id="kpiPrivacyBtn" title="隐藏或显示金额与标的代码">${EYE_OPEN_SVG}</button>
+            </span>
             <span class="kpi-actions">
               <button type="button" class="kpi-act-btn act-in" id="openDepositPopBtn">+转入</button>
               <button type="button" class="kpi-act-btn act-out" id="openWithdrawPopBtn">−转出</button>
@@ -134,12 +144,21 @@ export class KpiBoard {
       </div>
     `;
 
+    document.getElementById('kpiPrivacyBtn').addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (this.onTogglePrivacy) this.onTogglePrivacy();
+    });
+
     document.getElementById('depositPopBox').addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('withdrawPopBox').addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('basePopBox').addEventListener('click', ev => ev.stopPropagation());
 
     document.getElementById('openDepositPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再操作');
+        return;
+      }
       document.getElementById('depositAmtInput').value = '';
       document.getElementById('depositPopDesc').textContent =
         `当前可投资金 ${fmtExactMoney(this.currentInvestableCash)}，转入后同步累加净本金`;
@@ -160,6 +179,10 @@ export class KpiBoard {
 
     document.getElementById('openWithdrawPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再操作');
+        return;
+      }
       this.prepareWithdrawPop();
       openPopconfirmById('withdrawPopBox');
     });
@@ -208,6 +231,10 @@ export class KpiBoard {
 
     document.getElementById('openBasePopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再校准');
+        return;
+      }
       document.getElementById('overrideInvestedInput').value = this.currentNetInvested.toFixed(2);
       openPopconfirmById('basePopBox');
     });
@@ -222,6 +249,17 @@ export class KpiBoard {
         setButtonBusy(btn, false);
       }
     });
+
+    this.syncPrivacyUi();
+  }
+
+  syncPrivacyUi() {
+    const btn = document.getElementById('kpiPrivacyBtn');
+    if (!btn) return;
+    const masked = isPrivacyHidden();
+    btn.classList.toggle('is-masked', masked);
+    btn.innerHTML = masked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+    btn.title = masked ? '当前已隐藏金额与标的代码（点击恢复显示）' : '隐藏金额与标的代码（仅保留收益率）';
   }
 
   prepareWithdrawPop() {
@@ -276,6 +314,7 @@ export class KpiBoard {
   }
 
   update(pnl, actualAvailableCash = null, trialWithdrawAmt = 0) {
+    this.syncPrivacyUi();
     const restoreOffset = trialWithdrawAmt > 0 ? trialWithdrawAmt : 0;
     const dispHold = pnl.holdings_value || 0;
     const dispLocked = pnl.locked_cash || 0;

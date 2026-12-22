@@ -1,7 +1,11 @@
 import {
   animateNumber,
   closeAllPopconfirms,
+  fmtExactMoney,
+  fmtMoney3,
   fmtPct,
+  fmtUnitPrice,
+  isPrivacyHidden,
   openPopconfirmById,
   pnlClass,
   renderCopyCodeHtml,
@@ -16,12 +20,15 @@ const ROLE_COLORS = {
 };
 
 export class HoldingsLedger {
-  constructor({ mount, onComputePlan, onConfirmManualSave }) {
+  constructor({ mount, onComputePlan, onConfirmManualSave, onPrivacyNotice }) {
     this.mount = mount;
     this.onComputePlan = onComputePlan;
     this.onConfirmManualSave = onConfirmManualSave;
+    this.onPrivacyNotice = onPrivacyNotice;
     this.specs = [];
     this.quotes = {};
+    this.actualHoldings = {};
+    this.actualAvailableCash = 0;
     this.lockedCash = 0;
     this.renderShell();
   }
@@ -48,7 +55,7 @@ export class HoldingsLedger {
                 <label for="cashInput">账上可用现金（元）</label>
                 <span id="cashFieldNote" style="font-size:11px; font-weight:700; color:var(--muted);">由转入 / 转出 / 分红同步</span>
               </div>
-              <input type="number" id="cashInput" min="0" step="0.01" value="0" disabled>
+              <input type="text" id="cashInput" value="0.00" disabled style="width:100%; font-family:inherit; font-variant-numeric:tabular-nums; padding:6px 8px; font-size:15px; font-weight:800; border:1.5px solid #DAD2C5; border-radius:8px; background:#F2EDE4; color:var(--muted); cursor:not-allowed;">
             </div>
           </div>
 
@@ -83,6 +90,10 @@ export class HoldingsLedger {
     document.getElementById('manualSavePopBox').addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('openManualSyncPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再校准');
+        return;
+      }
       const curr = this.collectInputs();
       const heldParts = this.specs
         .filter(sp => curr.holdings[sp.code] > 0)
@@ -111,8 +122,12 @@ export class HoldingsLedger {
   }
 
   setCashInputs(availableCash, lockedCash = 0) {
+    this.actualAvailableCash = Math.max(0, Number(availableCash) || 0);
     this.lockedCash = Math.max(0, Number(lockedCash) || 0);
-    document.getElementById('cashInput').value = Number(availableCash || 0).toFixed(2);
+    const cashEl = document.getElementById('cashInput');
+    if (cashEl) {
+      cashEl.value = isPrivacyHidden() ? '****' : this.actualAvailableCash.toFixed(2);
+    }
     this.refreshCashNote();
   }
 
@@ -120,7 +135,7 @@ export class HoldingsLedger {
     const noteEl = document.getElementById('cashFieldNote');
     if (this.lockedCash > 0.01) {
       noteEl.style.color = '#7C4D00';
-      noteEl.textContent = `含待转出锁定 ¥${this.lockedCash.toFixed(2)}`;
+      noteEl.textContent = `含待转出锁定 ${fmtExactMoney(this.lockedCash)}`;
     } else {
       noteEl.style.color = 'var(--muted)';
       noteEl.textContent = '由转入 / 转出 / 分红同步';
@@ -130,6 +145,8 @@ export class HoldingsLedger {
   updateHoldings(specs, holdings, quotes) {
     this.specs = specs;
     this.quotes = quotes;
+    this.actualHoldings = { ...holdings };
+    const masked = isPrivacyHidden();
     const box = document.getElementById('holdingsInputs');
     const alreadyBuilt = specs.length > 0 && document.getElementById('row_' + specs[0].code) !== null;
 
@@ -144,14 +161,14 @@ export class HoldingsLedger {
           <div>
             <div class="etf-identity">
               <span class="role-dot" style="background:${dotColor};"></span>
-              ${renderCopyCodeHtml(sp.code)}
+              <span id="code_wrap_${sp.code}">${renderCopyCodeHtml(sp.code)}</span>
               <span>${sp.name}</span>
               <span class="held-badge" id="badge_${sp.code}" style="display:none;">持仓中</span>
             </div>
             <div class="etf-sub-line">
               <span id="price_${sp.code}">¥0.000</span>
               <span id="chg_${sp.code}" style="margin-left:4px;">0.00%</span>
-              <span style="margin-left:5px;">· <span id="lots_${sp.code}">0</span> 手 (<span id="mval_${sp.code}">¥0</span>)</span>
+              <span style="margin-left:5px;">· <span id="lots_${sp.code}">0</span> 手 (市值 <span id="mval_${sp.code}">¥0.000</span>)</span>
             </div>
           </div>
           <div class="stepper-group">
@@ -165,6 +182,7 @@ export class HoldingsLedger {
         div.querySelector(`#sh_${sp.code}`).addEventListener('input', () => this.onFormEdited());
         div.querySelectorAll('[data-step-code]').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (isPrivacyHidden()) return;
             const delta = parseInt(btn.getAttribute('data-step-delta'), 10);
             this.stepShares(sp.code, delta);
           });
@@ -182,10 +200,13 @@ export class HoldingsLedger {
       const rowEl = document.getElementById('row_' + sp.code);
       if (rowEl) rowEl.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
 
+      const codeWrap = document.getElementById('code_wrap_' + sp.code);
+      if (codeWrap) codeWrap.innerHTML = renderCopyCodeHtml(sp.code);
+
       const badgeEl = document.getElementById('badge_' + sp.code);
       if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
 
-      animateNumber(document.getElementById('price_' + sp.code), p, v => '¥' + v.toFixed(3), 360);
+      animateNumber(document.getElementById('price_' + sp.code), p, v => fmtUnitPrice(v, 3), 360);
       const chgEl = document.getElementById('chg_' + sp.code);
       if (chgEl) {
         chgEl.className = pnlClass(chg);
@@ -193,17 +214,43 @@ export class HoldingsLedger {
       }
 
       const lotsEl = document.getElementById('lots_' + sp.code);
-      if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 320);
+      if (lotsEl) lotsEl.textContent = masked ? '**' : String(Math.floor(sh / 100));
+      animateNumber(document.getElementById('mval_' + sp.code), sh * p, v => fmtMoney3(v, false), 320);
 
       const inputEl = document.getElementById('sh_' + sp.code);
-      if (inputEl && document.activeElement !== inputEl) {
-        inputEl.value = sh;
+      if (inputEl) {
+        if (masked) {
+          inputEl.type = 'text';
+          inputEl.disabled = true;
+          inputEl.value = '****';
+          inputEl.style.width = '84px';
+          inputEl.style.padding = '6px 8px';
+          inputEl.style.fontSize = '15px';
+          inputEl.style.fontWeight = '800';
+          inputEl.style.borderRadius = '8px';
+          inputEl.style.border = '1.5px solid #DAD2C5';
+          inputEl.style.background = '#F2EDE4';
+          inputEl.style.color = 'var(--muted)';
+          inputEl.style.textAlign = 'right';
+        } else {
+          inputEl.type = 'number';
+          inputEl.disabled = false;
+          inputEl.removeAttribute('style');
+          if (document.activeElement !== inputEl) {
+            inputEl.value = sh;
+          }
+        }
+      }
+      if (rowEl) {
+        rowEl.querySelectorAll('[data-step-code]').forEach(b => {
+          b.disabled = masked;
+        });
       }
     });
   }
 
   stepShares(code, delta) {
+    if (isPrivacyHidden()) return;
     const el = document.getElementById('sh_' + code);
     if (!el) return;
     const curr = parseInt(el.value || '0', 10);
@@ -213,10 +260,12 @@ export class HoldingsLedger {
   }
 
   onFormEdited() {
+    if (isPrivacyHidden()) return;
     this.specs.forEach(sp => {
       const el = document.getElementById('sh_' + sp.code);
       const v = parseInt(el ? el.value : '0', 10);
       const sh = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
+      this.actualHoldings[sp.code] = sh;
       const p = (this.quotes[sp.code] && this.quotes[sp.code].price) || 0;
       const isHeld = sh > 0;
       const rowEl = document.getElementById('row_' + sp.code);
@@ -225,21 +274,36 @@ export class HoldingsLedger {
       if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
       const lotsEl = document.getElementById('lots_' + sp.code);
       if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 240);
+      animateNumber(document.getElementById('mval_' + sp.code), sh * p, v => fmtMoney3(v, false), 240);
     });
   }
 
+  refreshPrivacyState() {
+    this.setCashInputs(this.actualAvailableCash, this.lockedCash);
+    if (this.specs.length > 0) {
+      this.updateHoldings(this.specs, { ...this.actualHoldings }, this.quotes);
+    }
+  }
+
   collectInputs() {
+    const firstEl = this.specs.length > 0 ? document.getElementById('sh_' + this.specs[0].code) : null;
+    if (isPrivacyHidden() || (firstEl && firstEl.type === 'text')) {
+      return {
+        holdings: { ...this.actualHoldings },
+        available_cash: this.actualAvailableCash,
+        added_capital: 0,
+      };
+    }
     const holdings = {};
     this.specs.forEach(sp => {
       const el = document.getElementById('sh_' + sp.code);
       const v = parseInt(el ? el.value : '0', 10);
       holdings[sp.code] = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
     });
-    const cashRaw = parseFloat(document.getElementById('cashInput').value || '0');
+    this.actualHoldings = { ...holdings };
     return {
       holdings,
-      available_cash: isNaN(cashRaw) || cashRaw < 0 ? 0 : cashRaw,
+      available_cash: this.actualAvailableCash,
       added_capital: 0,
     };
   }

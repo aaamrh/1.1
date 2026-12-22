@@ -4,7 +4,12 @@ import { ProfitChart } from './components/ProfitChart.js';
 import { HoldingsLedger } from './components/HoldingsLedger.js';
 import { OrderPanel } from './components/OrderPanel.js';
 import { RecordsWindow } from './components/RecordsWindow.js';
-import { closeAllPopconfirms, initCopyCodeDelegation } from './utils/format.js';
+import {
+  closeAllPopconfirms,
+  initCopyCodeDelegation,
+  onPrivacyChange,
+  togglePrivacyHidden,
+} from './utils/format.js';
 
 class StrategyDashboardApp {
   constructor() {
@@ -14,11 +19,19 @@ class StrategyDashboardApp {
     this.benchmarkCurve = null;
     this.dividendStatus = null;
     this.activeWithdrawTrialAmt = 0;
+    this.lastOrder = null;
+    this.lastAccountCurve = null;
+
+    const handleTogglePrivacy = () => {
+      const hidden = togglePrivacyHidden();
+      this.hud.showToast(hidden ? '已隐藏金额与标的代码' : '已恢复显示金额与标的代码');
+    };
 
     this.hud = new HudBar({
       noticeMount: document.getElementById('hudNoticeMount'),
       pillMount: document.getElementById('hudPillMount'),
       onManualRefresh: silent => this.refreshQuotes(silent),
+      onTogglePrivacy: handleTogglePrivacy,
     });
 
     this.kpi = new KpiBoard({
@@ -29,6 +42,8 @@ class StrategyDashboardApp {
       onPlanSellWithdraw: amt => this.planSellWithdraw(amt),
       onCompleteLockedWithdraw: (remCash, pendingAmt) => this.completePendingWithdraw(remCash, pendingAmt),
       onCancelLockedWithdraw: () => this.cancelPendingWithdraw(),
+      onTogglePrivacy: handleTogglePrivacy,
+      onPrivacyNotice: msg => this.hud.showToast(msg),
     });
 
     this.chart = new ProfitChart({
@@ -42,6 +57,7 @@ class StrategyDashboardApp {
         return this.computePlan(animate);
       },
       onConfirmManualSave: overrideCash => this.saveManualInputs(overrideCash),
+      onPrivacyNotice: msg => this.hud.showToast(msg),
     });
 
     this.orderPanel = new OrderPanel({
@@ -61,6 +77,16 @@ class StrategyDashboardApp {
       mount: document.getElementById('recordsMount'),
       onConfirmCostPrice: (code, val) => this.saveCostPrice(code, val),
       onManualRecordDividend: dv => this.claimDividend(dv),
+      onPrivacyNotice: msg => this.hud.showToast(msg),
+    });
+
+    onPrivacyChange(() => {
+      this.hud.syncPrivacyUi();
+      this.kpi.syncPrivacyUi();
+      this.ledger.refreshPrivacyState();
+      if (this.lastOrder) {
+        this.applyOrderView(this.lastOrder, this.lastAccountCurve, false);
+      }
     });
 
     document.addEventListener('click', () => closeAllPopconfirms());
@@ -74,6 +100,10 @@ class StrategyDashboardApp {
   }
 
   applyOrderView(order, accountCurve, animateSteps = false) {
+    this.lastOrder = order;
+    if (accountCurve) {
+      this.lastAccountCurve = accountCurve;
+    }
     const trialW = order.added_capital < 0 ? Math.abs(order.added_capital) : 0;
     this.hud.updateQuoteTimestamp(order.pnl.quote_time);
     this.kpi.update(order.pnl, order.available_cash, trialW);

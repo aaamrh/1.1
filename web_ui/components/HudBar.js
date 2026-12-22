@@ -1,10 +1,16 @@
-import { isMarketTradingNow } from '../utils/format.js';
+import {
+  EYE_CLOSED_SVG,
+  EYE_OPEN_SVG,
+  isMarketTradingNow,
+  isPrivacyHidden,
+} from '../utils/format.js';
 
 export class HudBar {
-  constructor({ noticeMount, pillMount, onManualRefresh }) {
+  constructor({ noticeMount, pillMount, onManualRefresh, onTogglePrivacy }) {
     this.noticeMount = noticeMount;
     this.pillMount = pillMount;
     this.onManualRefresh = onManualRefresh;
+    this.onTogglePrivacy = onTogglePrivacy;
     this.autoRefreshEnabled = true;
     this.secondsLeft = 60;
     this.latestQuoteTime = '';
@@ -36,6 +42,9 @@ export class HudBar {
         <button type="button" class="hud-auto-chip" id="autoToggleBtn" title="交易时段1分钟自动刷新">
           <span id="countdownText">--</span>
         </button>
+        <button type="button" class="hud-eye-btn" id="hudPrivacyBtn" title="隐藏或显示金额与标的代码">
+          ${EYE_OPEN_SVG}
+        </button>
         <button type="button" class="hud-refresh-btn" id="refreshBtn" title="立即刷新最新价格">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 0 0-15.36-6.36L3 8"/>
@@ -48,9 +57,22 @@ export class HudBar {
     `;
 
     document.getElementById('autoToggleBtn').addEventListener('click', () => this.toggleAutoRefresh());
+    document.getElementById('hudPrivacyBtn').addEventListener('click', () => {
+      if (this.onTogglePrivacy) this.onTogglePrivacy();
+    });
     document.getElementById('refreshBtn').addEventListener('click', () => {
       if (this.onManualRefresh) this.onManualRefresh(false);
     });
+    this.syncPrivacyUi();
+  }
+
+  syncPrivacyUi() {
+    const btn = document.getElementById('hudPrivacyBtn');
+    if (!btn) return;
+    const masked = isPrivacyHidden();
+    btn.classList.toggle('is-masked', masked);
+    btn.innerHTML = masked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+    btn.title = masked ? '当前已隐藏金额与标的代码（点击恢复显示）' : '隐藏金额与标的代码（仅保留收益率）';
   }
 
   setRefreshBusy(busy) {
@@ -83,7 +105,7 @@ export class HudBar {
       btn.classList.add('closed');
       btn.classList.remove('paused');
       txt.textContent = '已休市';
-      btn.title = '当前为非交易时段（仅交易日 09:15-11:30、13:00-15:00 开启1分钟自动刷新），休市期间只拉取最新一次数据';
+      btn.title = '当前为非交易时段（仅交易日 09:15-11:30、13:00-15:00 开启1分钟自动刷新）';
       return;
     }
 
@@ -92,10 +114,10 @@ export class HudBar {
     btn.classList.toggle('paused', !this.autoRefreshEnabled);
     if (this.autoRefreshEnabled) {
       txt.textContent = String(this.secondsLeft).padStart(2, '0') + 's';
-      btn.title = '交易时段1分钟自动刷新已开启（点击可暂停）';
+      btn.title = '交易时段1分钟自动刷新已开启（点击暂停）';
     } else {
       txt.textContent = '已停';
-      btn.title = '交易时段1分钟自动刷新已暂停（点击重新开启）';
+      btn.title = '交易时段1分钟自动刷新已暂停（点击开启）';
     }
   }
 

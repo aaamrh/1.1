@@ -1,4 +1,4 @@
-import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
+import { fmtExactMoney, fmtPct, isPrivacyHidden, pnlClass } from '../utils/format.js';
 import { ProfitCalendar } from './ProfitCalendar.js';
 
 const COLOR_ABOVE = '#E5483B';  // 高于投入本金：暖朱红
@@ -142,13 +142,12 @@ export class ProfitChart {
 
     document.getElementById('chartMetricGroup').addEventListener('click', ev => {
       const btn = ev.target.closest('[data-metric]');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
+      if (isPrivacyHidden() && btn.getAttribute('data-metric') === 'amount') return;
       this.metricMode = btn.getAttribute('data-metric');
-      document.querySelectorAll('#chartMetricGroup .seg-btn').forEach(b => {
-        b.classList.toggle('active', b === btn);
-      });
+      this.syncMetricButtonsUi();
       if (!this.userToggledHs300) {
-        this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
+        this.showHs300 = (this.sourceMode === 'benchmark12y' || this.effectiveMetricMode() === 'pct');
       }
       this.syncHs300Ui();
       this.refreshActiveView();
@@ -165,15 +164,34 @@ export class ProfitChart {
     stage.addEventListener('mouseleave', () => this.hideHover());
   }
 
+  effectiveMetricMode() {
+    return isPrivacyHidden() ? 'pct' : this.metricMode;
+  }
+
+  syncMetricButtonsUi() {
+    const masked = isPrivacyHidden();
+    const eff = this.effectiveMetricMode();
+    document.querySelectorAll('#chartMetricGroup .seg-btn').forEach(b => {
+      const m = b.getAttribute('data-metric');
+      if (m === 'amount') {
+        b.disabled = masked;
+        b.title = masked ? '隐藏金额模式下仅展示收益率' : '';
+      }
+      b.classList.toggle('active', m === eff);
+    });
+  }
+
   syncHs300Ui() {
     const chk = document.getElementById('toggleHs300Chk');
     if (chk) chk.checked = this.showHs300;
   }
 
   refreshActiveView() {
+    this.syncMetricButtonsUi();
+    const effMetric = this.effectiveMetricMode();
     const srcObj = this.sourceMode === 'benchmark12y' ? this.benchmarkCurve : this.accountCurve;
     if (this.displayTab === 'calendar') {
-      this.calendar.metricMode = this.metricMode;
+      this.calendar.metricMode = effMetric;
       this.calendar.viewKind = this.calScope;
       this.calendar.setData(srcObj ? srcObj.calendar : null);
     } else {
@@ -216,12 +234,17 @@ export class ProfitChart {
     }
 
     const lastPt = pts[pts.length - 1];
-    const isAmt = this.metricMode === 'amount';
+    const masked = isPrivacyHidden();
+    const isAmt = this.effectiveMetricMode() === 'amount';
     const cls = pnlClass(lastPt.pnl);
     headline.className = 'chart-headline-metric ' + cls;
-    headline.textContent = isAmt
-      ? `${fmtExactMoney(lastPt.pnl, true)} (${fmtPct(lastPt.pnl_pct, true)})`
-      : `${fmtPct(lastPt.pnl_pct, true)} (${fmtExactMoney(lastPt.pnl, true)})`;
+    if (masked) {
+      headline.textContent = fmtPct(lastPt.pnl_pct, true);
+    } else {
+      headline.textContent = isAmt
+        ? `${fmtExactMoney(lastPt.pnl, true)} (${fmtPct(lastPt.pnl_pct, true)})`
+        : `${fmtPct(lastPt.pnl_pct, true)} (${fmtExactMoney(lastPt.pnl, true)})`;
+    }
 
     const W = this.svgW;
     const H = this.svgH;
@@ -402,23 +425,33 @@ export class ProfitChart {
     }
 
     const cls = pnlClass(p.pnl);
+    const masked = isPrivacyHidden();
     const hsPnl = p.hs300_pnl || 0;
     const hsPct = p.hs300_pnl_pct || 0;
     const excessAmt = p.pnl - hsPnl;
     const excessPct = p.pnl_pct - hsPct;
     const hsRowsHtml = this.showHs300
-      ? `
-        <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
-        <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtExactMoney(excessAmt, true)} (${fmtPct(excessPct, true)})</strong></div>
-      `
+      ? (masked
+        ? `
+          <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtPct(hsPct, true)}</strong></div>
+          <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtPct(excessPct, true)}</strong></div>
+        `
+        : `
+          <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
+          <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtExactMoney(excessAmt, true)} (${fmtPct(excessPct, true)})</strong></div>
+        `)
       : '';
+
+    const pnlRowHtml = masked
+      ? `<div class="chart-tt-row"><span>累计收益率</span><strong class="${cls}">${fmtPct(p.pnl_pct, true)}</strong></div>`
+      : `<div class="chart-tt-row"><span>较本金盈亏</span><strong class="${cls}">${fmtExactMoney(p.pnl, true)} (${fmtPct(p.pnl_pct, true)})</strong></div>`;
 
     const tt = document.getElementById('chartTooltip');
     tt.innerHTML = `
       <div class="chart-tt-date">${p.date}</div>
       <div class="chart-tt-row"><span>账户总资产</span><strong>${fmtExactMoney(p.total_assets)}</strong></div>
       <div class="chart-tt-row"><span>投入净本金</span><span>${fmtExactMoney(p.net_invested)}</span></div>
-      <div class="chart-tt-row"><span>较本金盈亏</span><strong class="${cls}">${fmtExactMoney(p.pnl, true)} (${fmtPct(p.pnl_pct, true)})</strong></div>
+      ${pnlRowHtml}
       ${hsRowsHtml}
     `;
     tt.classList.add('show');

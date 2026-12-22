@@ -2,8 +2,11 @@ import {
   animateNumber,
   closeAllPopconfirms,
   fmtExactMoney,
-  fmtMoney,
+  fmtMoney3,
   fmtPct,
+  fmtUnitPrice,
+  isPrivacyHidden,
+  maskSensitiveText,
   openPopconfirmById,
   pnlClass,
   renderCopyCodeHtml,
@@ -11,10 +14,11 @@ import {
 } from '../utils/format.js';
 
 export class RecordsWindow {
-  constructor({ mount, onConfirmCostPrice, onManualRecordDividend }) {
+  constructor({ mount, onConfirmCostPrice, onManualRecordDividend, onPrivacyNotice }) {
     this.mount = mount;
     this.onConfirmCostPrice = onConfirmCostPrice;
     this.onManualRecordDividend = onManualRecordDividend;
+    this.onPrivacyNotice = onPrivacyNotice;
     this.editingCostCode = '';
     this.renderShell();
   }
@@ -39,7 +43,7 @@ export class RecordsWindow {
         <div class="win-body tab-pane-anim" id="paneCompare" style="position:relative; padding:12px 20px;">
           <div class="popconfirm pop-top-left" id="costPopBox" style="left:230px; right:auto; bottom:auto; top:12px;">
             <div class="popconfirm-title" id="costPopTitle">校准单只成本单价</div>
-            <div class="popconfirm-desc">仅调整该品种单只参考浮盈，账户总净收益仍以总资产减累计净本金为准。</div>
+            <div class="popconfirm-desc">仅调整该品种单只参考浮盈，总净收益仍以总资产减累计净本金为准。</div>
             <input type="number" id="costPopInput" min="0.001" step="0.001" style="width:100%; text-align:left;">
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="cancelCostPopBtn">取消</button>
@@ -85,7 +89,7 @@ export class RecordsWindow {
 
         <div class="win-body tab-pane-anim" id="paneDividends" style="display:none; position:relative; padding:14px 20px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; position:relative;">
-            <span style="font-size:12.5px; font-weight:700; color:var(--muted);">512890 股息基金内部自动复投；511220 现金派息按官方公告自动检测提醒入账</span>
+            <span id="divRuleHintText" style="font-size:12.5px; font-weight:700; color:var(--muted);">512890 股息基金内部自动复投；511220 现金派息按官方公告自动检测提醒入账</span>
             <button type="button" class="btn btn-secondary" id="openManualDivPopBtn">+ 手动登记</button>
 
             <div class="popconfirm" id="manualDivPopBox">
@@ -150,6 +154,10 @@ export class RecordsWindow {
     mDivPop.addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('openManualDivPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再登记');
+        return;
+      }
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       document.getElementById('manualDivDate').value = today;
@@ -182,6 +190,10 @@ export class RecordsWindow {
       const btn = ev.target.closest('[data-edit-cost]');
       if (!btn) return;
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onPrivacyNotice) this.onPrivacyNotice('请先点击小眼睛显示金额后再修改成本');
+        return;
+      }
       const code = btn.getAttribute('data-edit-cost');
       const name = btn.getAttribute('data-edit-name');
       const currCost = parseFloat(btn.getAttribute('data-edit-val') || '0');
@@ -212,6 +224,7 @@ export class RecordsWindow {
   }
 
   updateCompareRows(rows) {
+    const masked = isPrivacyHidden();
     const tbody = document.getElementById('compareTableBody');
     const tableBuilt = rows.length > 0 && document.getElementById('cmp_tr_' + rows[0].code) !== null;
     if (!tableBuilt) {
@@ -220,7 +233,7 @@ export class RecordsWindow {
         const tr = document.createElement('tr');
         tr.id = 'cmp_tr_' + r.code;
         tr.innerHTML = `
-          <td>${renderCopyCodeHtml(r.code)}</td>
+          <td id="cmp_code_${r.code}">${renderCopyCodeHtml(r.code)}</td>
           <td id="cmp_name_${r.code}"></td>
           <td><span id="cmp_price_${r.code}">¥0.000</span> <span id="cmp_day_${r.code}"></span></td>
           <td id="cmp_cost_${r.code}">--</td>
@@ -238,10 +251,10 @@ export class RecordsWindow {
       let deltaText = '不变';
       let deltaStyle = 'color:var(--muted);';
       if (r.delta_shares > 0) {
-        deltaText = `+${r.delta_shares}股 (+${r.delta_shares / 100}手)`;
+        deltaText = masked ? '**' : `+${r.delta_shares}股 (+${r.delta_shares / 100}手)`;
         deltaStyle = 'color:var(--royal); font-weight:900;';
       } else if (r.delta_shares < 0) {
-        deltaText = `${r.delta_shares}股 (${r.delta_shares / 100}手)`;
+        deltaText = masked ? '**' : `${r.delta_shares}股 (${r.delta_shares / 100}手)`;
         deltaStyle = 'color:var(--coral); font-weight:900;';
       }
 
@@ -250,13 +263,18 @@ export class RecordsWindow {
       const isHeld = r.current_shares > 0;
       const heldTag = isHeld ? ` <span class="held-badge">持仓中</span>` : '';
       const costHtml = isHeld
-        ? `¥${r.cost_price.toFixed(3)} <button type="button" class="tiny-link" style="margin-left:4px;" data-edit-cost="${r.code}" data-edit-name="${r.name}" data-edit-val="${r.cost_price}">修改</button>`
+        ? (masked
+          ? '****'
+          : `¥${r.cost_price.toFixed(3)} <button type="button" class="tiny-link" style="margin-left:4px;" data-edit-cost="${r.code}" data-edit-name="${r.name}" data-edit-val="${r.cost_price}">修改</button>`)
         : '--';
 
       const tr = document.getElementById('cmp_tr_' + r.code);
       if (tr) tr.style.background = isHeld ? '#FAF6EE' : '';
+      const codeCell = document.getElementById('cmp_code_' + r.code);
+      if (codeCell) codeCell.innerHTML = renderCopyCodeHtml(r.code);
+
       document.getElementById('cmp_name_' + r.code).innerHTML = `${r.name}${heldTag}`;
-      animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => '¥' + v.toFixed(3), 360);
+      animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => fmtUnitPrice(v, 3), 360);
       const dayEl = document.getElementById('cmp_day_' + r.code);
       dayEl.className = dayCls;
       dayEl.textContent = `(${fmtPct(r.day_change_pct)})`;
@@ -265,22 +283,33 @@ export class RecordsWindow {
       const pnlEl = document.getElementById('cmp_pnl_' + r.code);
       pnlEl.className = holdCls;
       if (isHeld) {
-        animateNumber(pnlEl, r.holding_pnl, v => `${fmtMoney(v, true)} (${fmtPct(r.holding_pnl_pct)})`, 360);
+        if (masked) {
+          pnlEl.textContent = fmtPct(r.holding_pnl_pct);
+        } else {
+          animateNumber(pnlEl, r.holding_pnl, v => `${fmtMoney3(v, true)} (${fmtPct(r.holding_pnl_pct)})`, 360);
+        }
       } else {
         delete pnlEl.dataset.numVal;
         pnlEl.textContent = '--';
       }
 
+      const currShText = masked ? '**' : String(r.current_shares);
       document.getElementById('cmp_curr_' + r.code).textContent =
-        `${r.current_shares} (${(r.current_weight * 100).toFixed(1)}%)`;
+        `${currShText} (${(r.current_weight * 100).toFixed(1)}%)`;
       document.getElementById('cmp_tgt_' + r.code).textContent =
         `${(r.target_weight * 100).toFixed(1)}%`;
-      animateNumber(
-        document.getElementById('cmp_after_' + r.code),
-        r.after_shares,
-        v => `${Math.round(v)} (${Math.round(v / 100)}手)`,
-        340
-      );
+
+      const afterEl = document.getElementById('cmp_after_' + r.code);
+      if (masked) {
+        afterEl.textContent = '**';
+      } else {
+        animateNumber(
+          afterEl,
+          r.after_shares,
+          v => `${Math.round(v)} (${Math.round(v / 100)}手)`,
+          340
+        );
+      }
 
       const deltaEl = document.getElementById('cmp_delta_' + r.code);
       deltaEl.setAttribute('style', deltaStyle);
@@ -294,12 +323,12 @@ export class RecordsWindow {
     document.getElementById('histCount').textContent = count;
     hBody.innerHTML = '';
     if (count === 0) {
-      hBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">暂无确认成交记录</td></tr>`;
+      hBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">暂无成交记录</td></tr>`;
       return;
     }
     [...historyList].reverse().forEach(item => {
       const cls = pnlClass(item.total_pnl);
-      const desc = item.trade_summary || '确认更新持仓';
+      const desc = maskSensitiveText(item.trade_summary || '确认更新持仓');
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>${item.saved_date}</strong></td>
@@ -314,9 +343,18 @@ export class RecordsWindow {
   }
 
   updateDividends(dividendStatus) {
+    const masked = isPrivacyHidden();
     const dBody = document.getElementById('dividendTableBody');
     const tot = (dividendStatus && dividendStatus.total_claimed) ? dividendStatus.total_claimed : 0;
     document.getElementById('divTotalTag').textContent = fmtExactMoney(tot);
+
+    const ruleEl = document.getElementById('divRuleHintText');
+    if (ruleEl) {
+      ruleEl.textContent = maskSensitiveText(
+        '512890 股息基金内部自动复投；511220 现金派息按官方公告自动检测提醒入账'
+      );
+    }
+
     const list = (dividendStatus && dividendStatus.claimed_records) ? dividendStatus.claimed_records : [];
     dBody.innerHTML = '';
     if (list.length === 0) {
@@ -325,13 +363,16 @@ export class RecordsWindow {
     }
     list.forEach(item => {
       const tr = document.createElement('tr');
+      const shCol = item.shares > 0 ? (masked ? '**' : `${item.shares} 股`) : '--';
+      const perCol = item.per_share_cash > 0 ? fmtUnitPrice(item.per_share_cash, 4) : '--';
+      const amtCol = masked ? '****' : `+${fmtExactMoney(item.amount)}`;
       tr.innerHTML = `
         <td><strong>${item.pay_date || item.ex_date}</strong></td>
         <td>${renderCopyCodeHtml(item.code)} ${item.name}</td>
-        <td>${item.shares > 0 ? item.shares + ' 股' : '--'}</td>
-        <td>${item.per_share_cash > 0 ? '¥' + item.per_share_cash.toFixed(4) : '--'}</td>
-        <td class="pnl-up"><strong>+${fmtExactMoney(item.amount)}</strong></td>
-        <td>${item.claimed_at} · ${item.note || '现金分红入账'}</td>
+        <td>${shCol}</td>
+        <td>${perCol}</td>
+        <td class="pnl-up"><strong>${amtCol}</strong></td>
+        <td>${item.claimed_at} · ${maskSensitiveText(item.note || '现金分红入账')}</td>
       `;
       dBody.appendChild(tr);
     });

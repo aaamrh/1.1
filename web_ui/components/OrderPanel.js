@@ -2,6 +2,9 @@ import {
   closeAllPopconfirms,
   fmtExactMoney,
   fmtMoney,
+  fmtUnitPrice,
+  isPrivacyHidden,
+  maskSensitiveText,
   openPopconfirmById,
   renderCopyCodeHtml,
   setButtonBusy,
@@ -73,6 +76,7 @@ export class OrderPanel {
 
   update(order, portfolioState, dividendStatus, animateSteps = false) {
     this.lastOrder = order;
+    const masked = isPrivacyHidden();
     document.getElementById('asOfDate').textContent = order.as_of_date;
 
     const e0 = animateSteps ? ' anim-enter' : '';
@@ -89,15 +93,17 @@ export class OrderPanel {
 
     pendingDivs.forEach((dv, idx) => {
       const popId = `divClaimPop_${idx}`;
+      const codeStr = masked ? '******' : dv.code;
+      const shStr = masked ? '**' : dv.shares;
       html += `
         <div class="dividend-alert-card${e0}">
           <div class="pending-withdraw-head">
             <div>
               <div class="pending-withdraw-title" style="color:#0F6944;">
-                现金分红到账：${dv.code} ${dv.name} +${fmtExactMoney(dv.amount)}
+                现金分红到账：${codeStr} ${dv.name} +${fmtExactMoney(dv.amount)}
               </div>
               <div class="pending-withdraw-sub">
-                登记 ${dv.shares} 股 × ¥${dv.per_share_cash.toFixed(4)}（发放日 ${dv.pay_date}）
+                登记 ${shStr} 股 × ${fmtUnitPrice(dv.per_share_cash, 4)}（发放日 ${dv.pay_date}）
               </div>
             </div>
             <button type="button" class="btn btn-mint" data-open-div-pop="${popId}" style="padding:6px 13px; font-size:12.5px;">确认入账</button>
@@ -126,7 +132,7 @@ export class OrderPanel {
       ]);
       html += `
         <div class="pending-withdraw-card${e0}">
-          ${pendingStepper.replace('margin-top: 10px;', '')}
+          ${pendingStepper}
           <div class="pending-withdraw-head" style="margin-top:10px;">
             <div class="pending-withdraw-sub" style="margin-top:0;">
               ${cashShort
@@ -161,8 +167,10 @@ export class OrderPanel {
       `;
     }
 
+    const displayHeadline = maskSensitiveText(order.headline);
+
     if (order.status === 'EMPTY') {
-      html += `<div class="status-banner status-warn${e0}">${order.headline}</div>`;
+      html += `<div class="status-banner status-warn${e0}">${displayHeadline}</div>`;
       box.innerHTML = html;
       this.bindPendingEvents(portfolioState, pendingW, savedCash);
       this.bindDividendEvents(pendingDivs);
@@ -173,7 +181,7 @@ export class OrderPanel {
     if (order.status === 'REBALANCE' || order.status === 'WITHDRAW_SELL') bCls = 'status-warn';
     if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY' || order.status === 'WITHDRAW_CASH_ONLY') bCls = 'status-buy';
 
-    html += `<div class="status-banner ${bCls}${e0}">${order.headline}</div>`;
+    html += `<div class="status-banner ${bCls}${e0}">${displayHeadline}</div>`;
 
     const hasSells = Boolean(order.sells && order.sells.length > 0);
     const hasBuys = Boolean(order.buys && order.buys.length > 0);
@@ -226,10 +234,14 @@ export class OrderPanel {
       html += `<div class="step-card step-sell${e1}"><div class="step-head">卖出清单</div>`;
       order.sells.forEach(s => {
         const rInfo = rowMap[s.code];
-        const keepNote = rInfo ? `· 卖后留 ${rInfo.after_shares} 股` : '';
+        const keepNote = rInfo
+          ? `· 卖后留 ${masked ? '**' : rInfo.after_shares} 股`
+          : '';
+        const shStr = masked ? '**' : s.shares;
+        const lotStr = masked ? '**' : s.lots;
         html += `<div class="action-item">
-          <span>${renderCopyCodeHtml(s.code)} ${s.name} <small style="color:var(--muted);">¥${s.latest_price.toFixed(3)} ${keepNote}</small></span>
-          <span class="action-qty pnl-up">卖出 ${s.shares} 股（${s.lots} 手 · 约 ${fmtMoney(s.estimated_amount)}）</span>
+          <span>${renderCopyCodeHtml(s.code)} ${s.name} <small style="color:var(--muted);">${fmtUnitPrice(s.latest_price, 3)} ${keepNote}</small></span>
+          <span class="action-qty pnl-up">卖出 ${shStr} 股（${lotStr} 手 · 约 ${fmtMoney(s.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;
@@ -238,9 +250,11 @@ export class OrderPanel {
     if (hasBuys) {
       html += `<div class="step-card step-buy${e2}"><div class="step-head">买入清单</div>`;
       order.buys.forEach(b => {
+        const shStr = masked ? '**' : b.shares;
+        const lotStr = masked ? '**' : b.lots;
         html += `<div class="action-item">
-          <span>${renderCopyCodeHtml(b.code)} ${b.name} <small style="color:var(--muted);">¥${b.latest_price.toFixed(3)}</small></span>
-          <span class="action-qty" style="color:var(--royal);">买入 ${b.shares} 股（${b.lots} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
+          <span>${renderCopyCodeHtml(b.code)} ${b.name} <small style="color:var(--muted);">${fmtUnitPrice(b.latest_price, 3)}</small></span>
+          <span class="action-qty" style="color:var(--royal);">买入 ${shStr} 股（${lotStr} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;
@@ -251,7 +265,7 @@ export class OrderPanel {
         <div class="step-head">到价提醒</div>
         <div style="font-size:13px; font-weight:700;">
           ${renderCopyCodeHtml(order.stop_alert_code)} <strong>${order.stop_alert_name}</strong> 跌破提醒价：
-          <strong style="color:var(--coral); font-size:15px;">¥${order.stop_alert_price.toFixed(3)}</strong>
+          <strong style="color:var(--coral); font-size:15px;">${fmtUnitPrice(order.stop_alert_price, 3)}</strong>
           <span style="color:var(--muted); font-size:12px;">（14:55 跌破则次日换仓）</span>
         </div>
       </div>`;
@@ -319,6 +333,10 @@ export class OrderPanel {
       stagePop.addEventListener('click', ev => ev.stopPropagation());
       document.getElementById('openStageSellPopBtn').addEventListener('click', ev => {
         ev.stopPropagation();
+        if (isPrivacyHidden()) {
+          if (this.onCashMismatchWarning) this.onCashMismatchWarning('请先点击小眼睛显示金额后再确认入账');
+          return;
+        }
         openPopconfirmById('stageSellPopBox');
       });
       document.getElementById('cancelStageSellBtn').addEventListener('click', () => closeAllPopconfirms());
@@ -402,6 +420,10 @@ export class OrderPanel {
       if (pop) pop.addEventListener('click', ev => ev.stopPropagation());
       btn.addEventListener('click', ev => {
         ev.stopPropagation();
+        if (isPrivacyHidden()) {
+          if (this.onCashMismatchWarning) this.onCashMismatchWarning('请先点击小眼睛显示金额后再确认入账');
+          return;
+        }
         openPopconfirmById(pid);
       });
     });
@@ -426,6 +448,10 @@ export class OrderPanel {
     commitPop.addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('openCommitPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onCashMismatchWarning) this.onCashMismatchWarning('请先点击小眼睛显示金额后再确认入账');
+        return;
+      }
       openPopconfirmById('commitPopBox');
     });
     document.getElementById('cancelCommitPopBtn').addEventListener('click', () => closeAllPopconfirms());
@@ -468,6 +494,10 @@ export class OrderPanel {
 
     document.getElementById('openFinishPendingPopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
+      if (isPrivacyHidden()) {
+        if (this.onCashMismatchWarning) this.onCashMismatchWarning('请先点击小眼睛显示金额后再确认销账');
+        return;
+      }
       openPopconfirmById('finishPendingPopBox');
     });
     document.getElementById('openCancelPendingPopBtn').addEventListener('click', ev => {

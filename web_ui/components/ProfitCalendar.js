@@ -1,4 +1,4 @@
-import { fmtExactMoney, fmtMoney, fmtPct, pnlClass } from '../utils/format.js';
+import { fmtExactMoney, fmtMoney, fmtPct, isPrivacyHidden, pnlClass } from '../utils/format.js';
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -32,7 +32,7 @@ export class ProfitCalendar {
   }
 
   fmtCellVal(pnl, pct, compact = false) {
-    if (this.metricMode === 'pct') {
+    if (isPrivacyHidden() || this.metricMode === 'pct') {
       const v = (pct * 100).toFixed(2) + '%';
       return pct > 0.00005 ? '+' + v : v;
     }
@@ -73,10 +73,13 @@ export class ProfitCalendar {
     // JS getDay(): 0=周日, 1=周一 ... 转换为周一=0 .. 周日=6
     const firstDow = (new Date(yearNum, monthNum - 1, 1).getDay() + 6) % 7;
 
+    const masked = isPrivacyHidden();
     const sumCls = pnlClass(mObj.pnl);
-    const sumMain = this.metricMode === 'amount'
-      ? `${fmtExactMoney(mObj.pnl, true)} (${fmtPct(mObj.pnl_pct, true)})`
-      : `${fmtPct(mObj.pnl_pct, true)} (${fmtExactMoney(mObj.pnl, true)})`;
+    const sumMain = masked
+      ? fmtPct(mObj.pnl_pct, true)
+      : (this.metricMode === 'amount'
+        ? `${fmtExactMoney(mObj.pnl, true)} (${fmtPct(mObj.pnl_pct, true)})`
+        : `${fmtPct(mObj.pnl_pct, true)} (${fmtExactMoney(mObj.pnl, true)})`);
 
     let cellsHtml = '';
     for (let p = 0; p < firstDow; p++) {
@@ -96,7 +99,9 @@ export class ProfitCalendar {
         const stateCls = rec.pnl > 0.005 ? 'is-up' : (rec.pnl < -0.005 ? 'is-down' : '');
         const txtCls = pnlClass(rec.pnl);
         const valStr = this.fmtCellVal(rec.pnl, rec.pnl_pct, true);
-        const tip = `${rec.date} 当日盈亏：${fmtExactMoney(rec.pnl, true)} (${fmtPct(rec.pnl_pct, true)})`;
+        const tip = masked
+          ? `${rec.date} 当日收益率：${fmtPct(rec.pnl_pct, true)}`
+          : `${rec.date} 当日盈亏：${fmtExactMoney(rec.pnl, true)} (${fmtPct(rec.pnl_pct, true)})`;
         cellsHtml += `
           <div class="cal-day-cell ${stateCls}" title="${tip}">
             <span class="cal-day-num">${d}</span>
@@ -145,10 +150,13 @@ export class ProfitCalendar {
     const yObj = yrs[yIdx];
     this.activeYearKey = yObj.year;
 
+    const masked = isPrivacyHidden();
     const sumCls = pnlClass(yObj.pnl);
-    const sumMain = this.metricMode === 'amount'
-      ? `${fmtExactMoney(yObj.pnl, true)} (${fmtPct(yObj.pnl_pct, true)})`
-      : `${fmtPct(yObj.pnl_pct, true)} (${fmtExactMoney(yObj.pnl, true)})`;
+    const sumMain = masked
+      ? fmtPct(yObj.pnl_pct, true)
+      : (this.metricMode === 'amount'
+        ? `${fmtExactMoney(yObj.pnl, true)} (${fmtPct(yObj.pnl_pct, true)})`
+        : `${fmtPct(yObj.pnl_pct, true)} (${fmtExactMoney(yObj.pnl, true)})`);
 
     let monthsHtml = '';
     yObj.months.forEach(m => {
@@ -176,7 +184,7 @@ export class ProfitCalendar {
     if (yrs.length > 1) {
       yearsStripHtml = `<div class="cal-years-strip">` +
         yrs.map(y => {
-          const yVal = this.metricMode === 'pct' ? fmtPct(y.pnl_pct, true) : fmtMoney(y.pnl, true);
+          const yVal = (masked || this.metricMode === 'pct') ? fmtPct(y.pnl_pct, true) : fmtMoney(y.pnl, true);
           const cls = y.year === this.activeYearKey ? 'cal-year-chip active' : 'cal-year-chip';
           return `<button type="button" class="${cls}" data-pick-year="${y.year}">${y.year} (${yVal})</button>`;
         }).join('') +
