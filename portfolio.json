@@ -5,8 +5,8 @@
     "518880": 0,
     "511220": 900
   },
-  "available_cash": 0.0,
-  "net_invested_capital": 10081.4,
+  "available_cash": 12.99,
+  "net_invested_capital": 10094.39,
   "cost_prices": {
     "512890": 1.228,
     "159915": 0.0,
@@ -15,13 +15,13 @@
   },
   "history": [
     {
-      "saved_date": "2026-12-22 11:50:19",
-      "net_invested": 10081.4,
-      "total_assets": 10079.6,
+      "saved_date": "2026-12-22 11:51:20",
+      "net_invested": 10094.39,
+      "total_assets": 10092.59,
       "total_pnl": -1.8,
-      "total_pnl_pct": -0.000179,
+      "total_pnl_pct": -0.000178,
       "trade_summary": "买入 512890红利低波ETF 8手；买入 511220城投债ETF 9手"
     }
   ],
-  "updated_at": "2026-12-22 11:50:19"
+  "updated_at": "2026-12-22 11:51:20"
 }
