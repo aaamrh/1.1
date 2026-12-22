@@ -36,7 +36,12 @@ def generate_execution_plan(
     as_of = bt.prices.index[t_last].strftime("%Y-%m-%d")
 
     trend_specs: dict[str, AssetSpec] = {a.code: a for a in cfg.trend_candidates}
-    eff_held = user_held_code if user_held_code in trend_specs else bt.final_held_code
+    if user_held_code == "NONE":
+        eff_held = None
+    elif user_held_code in trend_specs:
+        eff_held = user_held_code
+    else:
+        eff_held = bt.final_held_code
 
     valid: list[tuple[str, float]] = []
     for code in trend_specs:

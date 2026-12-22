@@ -1,12 +1,21 @@
+import json
+import os
+import tempfile
+import threading
 import unittest
+import urllib.request
 import numpy as np
 from strategy import (
     V1_0_CONFIG,
+    build_rebalance_order,
     evaluate_period,
     generate_execution_plan,
     load_dataset_20yr,
+    load_portfolio,
     run_backtest,
+    save_portfolio,
 )
+from strategy.webapp import StrategyWebContext, create_http_server
 
 
 class TestV10Strategy(unittest.TestCase):
@@ -56,6 +65,100 @@ class TestV10Strategy(unittest.TestCase):
         for line in plan.lines:
             self.assertEqual(line.suggested_shares % 100, 0)
             self.assertEqual(line.suggested_shares, line.suggested_lots * 100)
+
+    def test_rebalance_order_branches_and_cash_safety(self) -> None:
+        # 1) 首次建仓分支
+        init_order = build_rebalance_order(self.bt, holdings={}, available_cash=100000.0)
+        self.assertEqual(init_order.status, "INITIAL_BUILD")
+        self.assertEqual(len(init_order.sells), 0)
+        self.assertGreater(len(init_order.buys), 0)
+        self.assertGreaterEqual(init_order.projected_cash, 0.0)
+
+        # 2) 按目标建仓后无新增大额现金 -> 免除交易分支
+        hold_order = build_rebalance_order(
+            self.bt,
+            holdings=init_order.projected_holdings,
+            available_cash=init_order.projected_cash,
+        )
+        self.assertEqual(hold_order.status, "HOLD_NO_ACTION")
+        self.assertEqual(len(hold_order.sells), 0)
+        self.assertEqual(len(hold_order.buys), 0)
+
+        # 3) 月末转入 6000 元新工资 -> 原有持仓无需卖出，仅用现金补充买入分支
+        topup_order = build_rebalance_order(
+            self.bt,
+            holdings=init_order.projected_holdings,
+            available_cash=init_order.projected_cash + 6000.0,
+        )
+        self.assertEqual(topup_order.status, "CASH_TOPUP_ONLY")
+        self.assertEqual(len(topup_order.sells), 0)
+        self.assertGreater(len(topup_order.buys), 0)
+        self.assertLessEqual(
+            sum(b.estimated_amount for b in topup_order.buys),
+            init_order.projected_cash + 6000.0,
+        )
+
+        # 4) 模拟同时持有两只顺势品种或超配淘汰品种 -> 触发先卖后买完整调整且现金恒够买
+        skewed_holdings = {"512890": 2000, "159915": 15000, "518880": 5000, "511220": 1000}
+        reb_order = build_rebalance_order(self.bt, holdings=skewed_holdings, available_cash=500.0)
+        self.assertEqual(reb_order.status, "REBALANCE")
+        self.assertGreater(len(reb_order.sells), 0)
+        sell_proceeds = sum(s.estimated_amount for s in reb_order.sells)
+        buy_cost = sum(b.estimated_amount for b in reb_order.buys)
+        self.assertLessEqual(buy_cost, 500.0 + sell_proceeds)
+        self.assertGreaterEqual(reb_order.projected_cash, 0.0)
+
+    def test_portfolio_persistence_and_web_api(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_file = os.path.join(tmpdir, "portfolio.json")
+            s0 = load_portfolio(V1_0_CONFIG, p_file)
+            self.assertEqual(s0.available_cash, 0.0)
+            self.assertEqual(sum(s0.holdings.values()), 0)
+
+            save_portfolio(V1_0_CONFIG, {"512890": 1200, "511220": 800}, 1500.5, p_file)
+            s1 = load_portfolio(V1_0_CONFIG, p_file)
+            self.assertEqual(s1.holdings["512890"], 1200)
+            self.assertEqual(s1.holdings["511220"], 800)
+            self.assertAlmostEqual(s1.available_cash, 1500.5, places=2)
+
+            ctx = StrategyWebContext(version="v1.0", portfolio_path=p_file)
+            server = create_http_server("127.0.0.1", 0, ctx)
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as resp_html:
+                html_text = resp_html.read().decode("utf-8")
+                self.assertIn("A股场内ETF策略月度操作台", html_text)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state") as resp_state:
+                st_data = json.loads(resp_state.read().decode("utf-8"))
+                self.assertEqual(st_data["portfolio"]["holdings"]["512890"], 1200)
+
+            req_plan = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/plan",
+                data=json.dumps({"holdings": {}, "available_cash": 50000.0}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_plan) as resp_plan:
+                pl_data = json.loads(resp_plan.read().decode("utf-8"))
+                self.assertEqual(pl_data["status"], "INITIAL_BUILD")
+
+            req_save = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/save",
+                data=json.dumps(
+                    {"holdings": pl_data["projected_holdings"], "available_cash": pl_data["projected_cash"]}
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_save) as resp_save:
+                sv_data = json.loads(resp_save.read().decode("utf-8"))
+                self.assertGreater(sum(sv_data["holdings"].values()), 0)
+
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

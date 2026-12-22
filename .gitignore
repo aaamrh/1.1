@@ -1,4 +1,5 @@
 market_cache/
+portfolio.json
 __pycache__/
 *.py[cod]
 .pytest_cache/
