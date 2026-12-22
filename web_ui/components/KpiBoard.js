@@ -29,16 +29,16 @@ export class KpiBoard {
 
         <div class="kpi-card" id="kpiBaseCard">
           <div class="kpi-label">
-            <span>累计投入总本金</span>
+            <span>累计净投入本金</span>
             <button type="button" class="tiny-link" id="openBasePopBtn">校准本金</button>
           </div>
           <div class="kpi-value" id="kpiNetInvested">¥0</div>
-          <div class="kpi-sub">新转入工资自动累加，不混淆盈亏</div>
+          <div class="kpi-sub">转入累加 · 取款扣减 · 分红归入收益</div>
 
           <div class="popconfirm pop-top-left" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
-            <div class="popconfirm-title">校准历史累计投入总本金（元）</div>
-            <div class="popconfirm-desc">仅修改总投入本金基准，不影响持仓股数与剩余现金。</div>
-            <input type="number" id="overrideInvestedInput" min="0" step="100" style="width:100%; text-align:left;">
+            <div class="popconfirm-title">校准历史累计净投入本金（元）</div>
+            <div class="popconfirm-desc">等于历史累计转入本金减去累计取款总额，不影响持仓股数与现金。</div>
+            <input type="number" id="overrideInvestedInput" step="100" style="width:100%; text-align:left;">
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="cancelBasePopBtn">取消</button>
               <button type="button" class="btn-mini btn-mini-ok" id="okBasePopBtn">确定保存</button>
@@ -75,7 +75,7 @@ export class KpiBoard {
     document.getElementById('cancelBasePopBtn').addEventListener('click', () => closeAllPopconfirms());
     document.getElementById('okBasePopBtn').addEventListener('click', async () => {
       const val = parseFloat(document.getElementById('overrideInvestedInput').value || '0');
-      const cleanVal = isNaN(val) || val < 0 ? 0 : val;
+      const cleanVal = isNaN(val) ? 0 : val;
       if (this.onConfirmBaseInvested) {
         await this.onConfirmBaseInvested(cleanVal);
       }

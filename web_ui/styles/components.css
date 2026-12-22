@@ -210,7 +210,7 @@ body.is-busy .hud-refresh-btn svg {
   content: "";
   width: 100%;
   height: 100%;
-  background: var(--coral);
+  background: var(--cobalt);
   border: 1.5px solid var(--ink);
   box-sizing: border-box;
   position: absolute;
@@ -272,7 +272,7 @@ body.is-busy .hud-refresh-btn svg {
   content: "";
   width: 100%;
   height: 100%;
-  background: var(--coral);
+  background: var(--cobalt);
   border: 2px solid var(--ink);
   box-sizing: border-box;
   position: absolute;
@@ -392,15 +392,20 @@ body.is-busy .hud-refresh-btn svg {
   background: var(--mint-hover);
 }
 
-.btn-ink {
-  background: var(--ink);
-  color: #FFFFFF;
+.btn-secondary {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
   padding: 6px 14px;
   font-size: 12px;
-  box-shadow: 2px 2px 0px #8C857B;
+  box-shadow: 2px 2px 0px var(--ink);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.btn-secondary:hover {
+  background: var(--paper-soft);
 }
 
 /* 股票代码分段下划线可复制组件 */
@@ -553,7 +558,7 @@ body.is-busy .hud-refresh-btn svg {
   left: 0;
   height: 3px;
   width: 0%;
-  background: linear-gradient(90deg, var(--cobalt), var(--coral));
+  background: linear-gradient(90deg, var(--cobalt), #6B8AFE);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
@@ -862,6 +867,16 @@ input[type="number"]:focus {
   background: var(--paper-soft);
   border-radius: 10px;
   padding: 10px 12px;
+  transition: background-color 0.15s ease;
+}
+
+.cash-field-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  min-height: 22px;
 }
 
 .cash-field label {
@@ -869,7 +884,47 @@ input[type="number"]:focus {
   font-size: 12px;
   font-weight: 800;
   color: var(--muted);
-  margin-bottom: 5px;
+  margin: 0;
+}
+
+.cash-field-note {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.flow-toggle {
+  display: inline-flex;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
+  padding: 1px;
+  gap: 1px;
+}
+
+.flow-btn {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: var(--cursor-pointer);
+  user-select: none;
+}
+
+.flow-btn.active-in {
+  background: var(--cobalt);
+  color: #FFFFFF;
+}
+
+.flow-btn.active-out {
+  background: var(--ink);
+  color: #FFFFFF;
 }
 
 .cash-field input[type="number"] {

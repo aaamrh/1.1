@@ -187,7 +187,8 @@ class StrategyDashboardApp {
   async saveManualInputs() {
     const curr = this.ledger.collectInputs();
     const effCash = Math.max(0, curr.available_cash + curr.added_capital);
-    const baseInv = (this.portfolio && this.portfolio.net_invested_capital > 0)
+    const hasHistoryBase = this.portfolio && (this.portfolio.updated_at !== '' || this.portfolio.net_invested_capital !== 0);
+    const baseInv = hasHistoryBase
       ? this.portfolio.net_invested_capital + curr.added_capital
       : null;
     closeAllPopconfirms();

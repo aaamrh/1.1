@@ -321,6 +321,100 @@ class TestV10Strategy(unittest.TestCase):
             self.assertTrue(bench["has_data"])
             self.assertGreater(bench["points"][-1]["total_assets"], 25000.0)
 
+    def test_dividend_reinvest_and_withdrawal_accounting(self) -> None:
+        specs = list_all_specs(V1_0_CONFIG)
+        quotes = fetch_live_quotes(specs)
+        exec_prices = {c: q.price for c, q in quotes.items()}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_file = os.path.join(tmpdir, "portfolio.json")
+            init_order = build_rebalance_order(
+                self.bt,
+                holdings={},
+                available_cash=0.0,
+                added_capital=100000.0,
+                quotes=quotes,
+            )
+            saved = save_portfolio(
+                V1_0_CONFIG,
+                holdings=init_order.projected_holdings,
+                available_cash=init_order.projected_cash,
+                path=p_file,
+                net_invested_capital=100000.0,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+            )
+            base_pnl = build_rebalance_order(
+                self.bt,
+                holdings=saved.holdings,
+                available_cash=saved.available_cash,
+                added_capital=0.0,
+                saved_state=saved,
+                quotes=quotes,
+            ).pnl.total_pnl
+
+            # 1) 模拟收到 1500 元 ETF 现金分红进入可用现金（累计净投入本金不变）：总收益精确增加 1500 元，且自动生成分红再投入买单
+            div_cash = saved.available_cash + 1500.0
+            div_order = build_rebalance_order(
+                self.bt,
+                holdings=saved.holdings,
+                available_cash=div_cash,
+                added_capital=0.0,
+                saved_state=saved,
+                quotes=quotes,
+            )
+            self.assertAlmostEqual(div_order.pnl.total_pnl, base_pnl + 1500.0, places=2)
+            self.assertAlmostEqual(div_order.projected_net_invested, 100000.0, places=2)
+            self.assertEqual(div_order.status, "CASH_TOPUP_ONLY")
+            self.assertGreater(len(div_order.buys), 0)
+
+            # 2) 小额取款（账上现金充足，无需卖股票直接转出）
+            small_w = build_rebalance_order(
+                self.bt,
+                holdings=saved.holdings,
+                available_cash=div_cash,
+                added_capital=-500.0,
+                saved_state=saved,
+                quotes=quotes,
+            )
+            self.assertEqual(small_w.status, "WITHDRAW_CASH_ONLY")
+            self.assertEqual(len(small_w.sells), 0)
+            self.assertAlmostEqual(small_w.projected_cash, round(div_cash - 500.0, 2), places=2)
+            self.assertAlmostEqual(small_w.projected_net_invested, 99500.0, places=2)
+            self.assertAlmostEqual(small_w.pnl.total_pnl, base_pnl + 1500.0, places=2)
+
+            # 3) 大额取款 30000 元（账上现金不足，自动计算减仓卖出凑足取款现金，且取款前后累计净收益不失真）
+            big_w = build_rebalance_order(
+                self.bt,
+                holdings=saved.holdings,
+                available_cash=saved.available_cash,
+                added_capital=-30000.0,
+                saved_state=saved,
+                quotes=quotes,
+            )
+            self.assertEqual(big_w.status, "WITHDRAW_SELL")
+            self.assertGreater(len(big_w.sells), 0)
+            sell_cash = sum(s.estimated_amount for s in big_w.sells)
+            buy_cash = sum(b.estimated_amount for b in big_w.buys)
+            fees_est = (sell_cash + buy_cash) * (V1_0_CONFIG.cost_bps / 10000.0)
+            self.assertGreaterEqual(saved.available_cash + sell_cash - buy_cash - fees_est + 1e-4, 30000.0)
+            self.assertGreaterEqual(big_w.projected_cash, 0.0)
+            self.assertAlmostEqual(big_w.projected_net_invested, 70000.0, places=2)
+            self.assertAlmostEqual(big_w.pnl.total_pnl, base_pnl, places=2)
+
+            saved_after_w = save_portfolio(
+                V1_0_CONFIG,
+                holdings=big_w.projected_holdings,
+                available_cash=big_w.projected_cash,
+                path=p_file,
+                net_invested_capital=big_w.projected_net_invested,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+            )
+            self.assertIn("取款转出 ¥30,000.00", saved_after_w.history[-1].trade_summary)
+            curve_after_w = build_account_profit_curve(V1_0_CONFIG, saved_after_w, quotes)
+            self.assertAlmostEqual(curve_after_w["points"][-1]["pnl"], saved_after_w.history[-1].total_pnl, places=1)
+
 
 if __name__ == "__main__":
     unittest.main()

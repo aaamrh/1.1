@@ -134,7 +134,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
     loaded_c = raw.get("cost_prices", {})
     merged_c = {s.code: max(0.0, float(loaded_c.get(s.code, 0.0))) for s in specs}
     cash = max(0.0, float(raw.get("available_cash", 0.0)))
-    net_inv = max(0.0, float(raw.get("net_invested_capital", 0.0)))
+    net_inv = float(raw.get("net_invested_capital", 0.0))
     hist_raw = raw.get("history", [])
     hist = [
         PortfolioSnapshot(
@@ -202,8 +202,8 @@ def save_portfolio(
             new_costs[c] = round(old_cost if old_cost > 0.0 else ref_p, 4)
 
     if net_invested_capital is not None:
-        eff_invested = round(max(0.0, float(net_invested_capital)), 2)
-    elif prev.net_invested_capital > 0.0:
+        eff_invested = round(float(net_invested_capital), 2)
+    elif prev.updated_at != "" or prev.net_invested_capital != 0.0:
         eff_invested = prev.net_invested_capital
     elif prices_ref:
         eff_invested = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
@@ -222,11 +222,18 @@ def save_portfolio(
             elif diff_sh > 0:
                 buys_desc.append(f"买入 {s.code}{s.name} {diff_sh // 100}手")
         parts = sells_desc + buys_desc
+        if prev.updated_at != "":
+            cap_flow = round(eff_invested - prev.net_invested_capital, 2)
+            if cap_flow > 0.01:
+                parts.append(f"转入本金 ¥{cap_flow:,.2f}")
+            elif cap_flow < -0.01:
+                parts.append(f"取款转出 ¥{-cap_flow:,.2f}")
         summary_text = "；".join(parts) if parts else "确认更新持仓与现金"
 
         tot_assets = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
         tot_pnl = round(tot_assets - eff_invested, 2)
-        tot_pct = round(tot_pnl / eff_invested, 6) if eff_invested > 0.0 else 0.0
+        denom_inv = eff_invested if eff_invested > 0.0 else (tot_assets if tot_assets > 0.0 else 1.0)
+        tot_pct = round(tot_pnl / denom_inv, 6)
         snap = PortfolioSnapshot(
             saved_date=stamp,
             net_invested=eff_invested,
@@ -372,30 +379,43 @@ def build_rebalance_order(
 
     clean_h = {s.code: max(0, (int(holdings.get(s.code, 0)) // 100) * 100) for s in specs}
     existing_cash = max(0.0, float(available_cash))
-    add_cap = float(added_capital)
-    cash_total = max(0.0, existing_cash + add_cap)
+    raw_add_cap = float(added_capital)
 
     curr_vals = {s.code: clean_h[s.code] * prices[s.code] for s in specs}
     prev_vals = {s.code: clean_h[s.code] * q_map[s.code].prev_close for s in specs}
     holdings_val = sum(curr_vals.values())
     prev_holdings_val = sum(prev_vals.values())
-    total_cap = holdings_val + cash_total
+    existing_total = holdings_val + existing_cash
+
+    # 取款金额最多不超过当前账户全部总资产
+    if raw_add_cap < 0.0:
+        withdraw_amt = min(-raw_add_cap, existing_total)
+        add_cap = -withdraw_amt
+    else:
+        withdraw_amt = 0.0
+        add_cap = raw_add_cap
+
+    cash_total = max(0.0, existing_cash + add_cap)
+    total_cap = max(0.0, existing_total + add_cap)
 
     today_pnl = holdings_val - prev_holdings_val
     today_pnl_pct = today_pnl / prev_holdings_val if prev_holdings_val > 0.0 else 0.0
 
-    if net_invested_override is not None and net_invested_override > 0.0:
+    if net_invested_override is not None:
         base_invested = float(net_invested_override)
-    elif saved_state is not None and saved_state.net_invested_capital > 0.0:
+    elif saved_state is not None and (saved_state.updated_at != "" or saved_state.net_invested_capital != 0.0):
         base_invested = saved_state.net_invested_capital
     elif holdings_val > 0.0:
-        base_invested = holdings_val + existing_cash
+        base_invested = existing_total
     else:
         base_invested = existing_cash
 
-    effective_invested = max(0.0, base_invested + add_cap)
+    effective_invested = base_invested + add_cap
     total_pnl = total_cap - effective_invested
-    total_pnl_pct = total_pnl / effective_invested if effective_invested > 0.0 else 0.0
+    pct_denom = base_invested if base_invested > 0.0 else (existing_total if existing_total > 0.0 else 1.0)
+    if add_cap > 0.0:
+        pct_denom = effective_invested if effective_invested > 0.0 else 1.0
+    total_pnl_pct = total_pnl / pct_denom if pct_denom > 0.0 else 0.0
 
     if saved_state is not None and len(saved_state.history) > 0:
         since_last = total_pnl - saved_state.history[-1].total_pnl
@@ -434,7 +454,7 @@ def build_rebalance_order(
 
     saved_costs = saved_state.cost_prices if saved_state is not None else {}
 
-    if total_cap <= 0.0:
+    if total_cap <= 0.0 and withdraw_amt <= 0.0:
         empty_rows = [
             PositionRow(
                 code=s.code,
@@ -495,7 +515,62 @@ def build_rebalance_order(
         or (chosen_trend is not None and chosen_trend in curr_held_trends)
     )
 
-    if holdings_val == 0.0:
+    if withdraw_amt > 0.0:
+        if total_cap <= 0.0:
+            after_shares = {s.code: 0 for s in specs}
+            if holdings_val > 0.0:
+                status = "WITHDRAW_SELL"
+                headline = f"全额提取方案：请卖出全部持仓，交割后可转出全部资金（约 ¥{existing_total:,.2f}）"
+            else:
+                status = "WITHDRAW_CASH_ONLY"
+                headline = f"账上现有现金充足，无需买卖ETF，直接银证转账转出 ¥{withdraw_amt:,.2f} 即可"
+        elif existing_cash >= withdraw_amt and trend_same:
+            rem_after_w = existing_cash - withdraw_amt
+            drift_w = sum(
+                abs((clean_h[s.code] * prices[s.code]) / total_cap - target_w[s.code]) for s in specs
+            )
+            if drift_w < cfg.drift_tolerance:
+                after_shares = dict(clean_h)
+                status = "WITHDRAW_CASH_ONLY"
+                headline = f"账上现有现金（¥{existing_cash:,.2f}）足够覆盖本次取款，无需卖出任何ETF，直接银证转出 ¥{withdraw_amt:,.2f}"
+            else:
+                usable_cap = max(0.0, total_cap * (1.0 - fee_rate * 2.0))
+                for s in specs:
+                    lots = int((usable_cap * target_w[s.code]) // (prices[s.code] * 100.0))
+                    after_shares[s.code] = lots * 100
+                status = "WITHDRAW_SELL"
+                headline = f"取款并顺带调仓：按下方清单操作后，可银证转账取出 ¥{withdraw_amt:,.2f}"
+        else:
+            usable_cap = max(0.0, total_cap * (1.0 - fee_rate * 2.0))
+            for s in specs:
+                lots = int((usable_cap * target_w[s.code]) // (prices[s.code] * 100.0))
+                after_shares[s.code] = lots * 100
+
+            # 确保原有现金加卖出净回款扣除买入手续费后，100% 够支付本次取款金额 withdraw_amt
+            while True:
+                s_amt = sum(max(0, clean_h[s.code] - after_shares[s.code]) * prices[s.code] for s in specs)
+                b_amt = sum(max(0, after_shares[s.code] - clean_h[s.code]) * prices[s.code] for s in specs)
+                fees_est = (s_amt + b_amt) * fee_rate
+                net_free_cash = existing_cash + s_amt - b_amt - fees_est
+                if net_free_cash + 1e-6 >= withdraw_amt:
+                    break
+                candidates = [s.code for s in specs if after_shares[s.code] >= 100]
+                if not candidates:
+                    break
+                # 优先从超配最多或留存市值最大的品种多卖 1 手以凑足取款现金
+                candidates.sort(
+                    key=lambda c: (after_shares[c] * prices[c] - total_cap * target_w[c], after_shares[c] * prices[c]),
+                    reverse=True,
+                )
+                after_shares[candidates[0]] -= 100
+
+            if after_shares == clean_h:
+                status = "WITHDRAW_CASH_ONLY"
+                headline = f"账上现有现金充足，无需卖出ETF，直接银证转账转出 ¥{withdraw_amt:,.2f}"
+            else:
+                status = "WITHDRAW_SELL"
+                headline = f"取款减仓方案：请先按清单卖出释放现金，随后银证转账取出 ¥{withdraw_amt:,.2f}"
+    elif holdings_val == 0.0:
         usable_cap = total_cap / (1.0 + fee_rate)
         for s in specs:
             lots = int((usable_cap * target_w[s.code]) // (prices[s.code] * 100.0))
@@ -512,7 +587,12 @@ def build_rebalance_order(
             curr_drift = sum(
                 abs((clean_h[s.code] * prices[s.code]) / total_cap - target_w[s.code]) for s in specs
             )
-            if add_cap <= 0.0 and curr_drift < cfg.drift_tolerance:
+            dividend_inflow = (
+                (existing_cash - saved_state.available_cash)
+                if saved_state is not None
+                else 0.0
+            )
+            if add_cap == 0.0 and dividend_inflow <= 1.0 and curr_drift < cfg.drift_tolerance:
                 used_topup_branch = True
                 after_shares = dict(clean_h)
                 status = "HOLD_NO_ACTION"
@@ -549,7 +629,7 @@ def build_rebalance_order(
                         headline = f"顺势品种未变且比例总差距仅 {drift_after*100:.1f}%（未达10%门槛），本月无需任何买卖"
                     else:
                         status = "CASH_TOPUP_ONLY"
-                        headline = "顺势品种未变，原有持仓无需卖出，仅用可用资金补充买入"
+                        headline = "顺势品种未变，原有持仓无需卖出，仅用可用资金（含分红/新转入本金）补充买入"
 
         if not used_topup_branch:
             usable_cap = max(0.0, total_cap * (1.0 - fee_rate * 2.0))
@@ -619,12 +699,12 @@ def build_rebalance_order(
                 current_shares=cur_sh,
                 current_lots=cur_sh // 100,
                 current_value=round(cur_v, 2),
-                current_weight=round(cur_v / total_cap, 4),
+                current_weight=round(cur_v / total_cap, 4) if total_cap > 0.0 else 0.0,
                 target_weight=round(target_w[c], 4),
                 after_shares=aft_sh,
                 after_lots=aft_sh // 100,
                 after_value=round(aft_v, 2),
-                after_weight=round(aft_v / total_cap, 4),
+                after_weight=round(aft_v / total_cap, 4) if total_cap > 0.0 else 0.0,
                 delta_shares=delta,
                 note=notes[c],
             )
@@ -636,7 +716,7 @@ def build_rebalance_order(
     sell_amt = sum(x.estimated_amount for x in sells)
     buy_amt = sum(x.estimated_amount for x in buys)
     est_fees = (sell_amt + buy_amt) * fee_rate
-    proj_cash = round(max(0.0, cash_total + sell_amt - buy_amt - est_fees), 2)
+    proj_cash = round(max(0.0, existing_cash + add_cap + sell_amt - buy_amt - est_fees), 2)
 
     return RebalanceOrder(
         as_of_date=base_plan.as_of_date,

@@ -21,6 +21,7 @@ export class HoldingsLedger {
     this.onConfirmManualSave = onConfirmManualSave;
     this.specs = [];
     this.quotes = {};
+    this.flowDirection = 'in'; // 'in' 转入本金 | 'out' 取款转出
     this.renderShell();
   }
 
@@ -37,25 +38,35 @@ export class HoldingsLedger {
           <span class="win-spacer"></span>
         </div>
         <div class="win-body">
-          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“本月新增转入本金”填入投入金额即可。</div>
+          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“资金转入/取款”填入投入金额即可。</div>
           <div id="holdingsInputs"></div>
 
           <div class="cash-grid">
             <div class="cash-field">
-              <label for="cashInput">账上原有剩余现金（元）</label>
+              <div class="cash-field-head">
+                <label for="cashInput">账上当前可用现金（元）</label>
+              </div>
               <input type="number" id="cashInput" min="0" step="10" value="0">
+              <div class="cash-field-note">收到ETF现金分红后直接更新此处，试算时自动再投入</div>
             </div>
-            <div class="cash-field" style="background:var(--cobalt-soft);">
-              <label for="addedCapInput">本月新增转入本金/工资（元）</label>
-              <input type="number" id="addedCapInput" step="100" value="0">
+            <div class="cash-field" id="flowCashField" style="background:var(--cobalt-soft);">
+              <div class="cash-field-head">
+                <label for="addedCapInput" id="flowFieldLabel">新增转入金额</label>
+                <div class="flow-toggle" id="flowToggleGroup">
+                  <button type="button" class="flow-btn active-in" data-flow="in">+转入</button>
+                  <button type="button" class="flow-btn" data-flow="out">−取款</button>
+                </div>
+              </div>
+              <input type="number" id="addedCapInput" min="0" step="100" value="0">
+              <div class="cash-field-note" id="flowFieldNote">发工资新转入证券账户的本金，无变动填 0</div>
             </div>
           </div>
 
-          <button type="button" class="btn btn-cobalt" id="planBtn">生成操作单（仅试算 · 未确认买入前不记录）</button>
+          <button type="button" class="btn btn-cobalt" id="planBtn">生成操作单（仅试算 · 未确认前不记录）</button>
 
           <div class="manual-sync-bar">
-            <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真买了在右侧点确认</span>
-            <button type="button" class="btn btn-ink" id="openManualSyncPopBtn">手动校准持仓并同步 Git</button>
+            <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真操作完在右侧点确认</span>
+            <button type="button" class="btn btn-secondary" id="openManualSyncPopBtn">手动校准持仓并同步 Git</button>
 
             <div class="popconfirm" id="manualSavePopBox">
               <div class="popconfirm-title">确认手动覆盖持仓并同步至 GitHub？</div>
@@ -69,6 +80,12 @@ export class HoldingsLedger {
         </div>
       </div>
     `;
+
+    document.getElementById('flowToggleGroup').addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-flow]');
+      if (!btn) return;
+      this.setFlowDirection(btn.getAttribute('data-flow'));
+    });
 
     document.getElementById('cashInput').addEventListener('input', () => this.onFormEdited());
     document.getElementById('addedCapInput').addEventListener('input', () => this.onFormEdited());
@@ -101,9 +118,34 @@ export class HoldingsLedger {
     document.getElementById('savedStamp').textContent = text;
   }
 
+  setFlowDirection(dir) {
+    this.flowDirection = dir === 'out' ? 'out' : 'in';
+    const isOut = this.flowDirection === 'out';
+    const field = document.getElementById('flowCashField');
+    const lbl = document.getElementById('flowFieldLabel');
+    const note = document.getElementById('flowFieldNote');
+    field.style.background = isOut ? 'var(--amber-soft)' : 'var(--cobalt-soft)';
+    lbl.textContent = isOut ? '计划取款金额' : '新增转入金额';
+    note.textContent = isOut
+      ? '拟从证券账户取回银行卡的金额，现金不够时自动算减仓'
+      : '发工资新转入证券账户的本金，无变动填 0';
+
+    document.querySelectorAll('#flowToggleGroup .flow-btn').forEach(b => {
+      const bDir = b.getAttribute('data-flow');
+      b.classList.toggle('active-in', !isOut && bDir === 'in');
+      b.classList.toggle('active-out', isOut && bDir === 'out');
+    });
+  }
+
   setCashInputs(availableCash, addedCapital = 0) {
     document.getElementById('cashInput').value = availableCash;
-    document.getElementById('addedCapInput').value = addedCapital;
+    if (addedCapital < 0) {
+      this.setFlowDirection('out');
+      document.getElementById('addedCapInput').value = Math.abs(addedCapital);
+    } else {
+      this.setFlowDirection('in');
+      document.getElementById('addedCapInput').value = addedCapital;
+    }
   }
 
   updateHoldings(specs, holdings, quotes) {
@@ -217,10 +259,12 @@ export class HoldingsLedger {
     });
     const cashRaw = parseFloat(document.getElementById('cashInput').value || '0');
     const addRaw = parseFloat(document.getElementById('addedCapInput').value || '0');
+    const cleanMag = isNaN(addRaw) || addRaw < 0 ? 0 : addRaw;
+    const signedAdd = this.flowDirection === 'out' ? -cleanMag : cleanMag;
     return {
       holdings,
       available_cash: isNaN(cashRaw) || cashRaw < 0 ? 0 : cashRaw,
-      added_capital: isNaN(addRaw) ? 0 : addRaw,
+      added_capital: signedAdd,
     };
   }
 }

@@ -52,12 +52,13 @@ def build_account_profit_curve(
     specs = list_all_specs(cfg)
     live_holdings_val = sum(state.holdings.get(s.code, 0) * quotes[s.code].price for s in specs)
     live_total_assets = round(live_holdings_val + state.available_cash, 2)
+    has_acct = state.updated_at != "" or state.net_invested_capital != 0.0 or live_total_assets > 0.0
     live_net_invested = round(
-        state.net_invested_capital if state.net_invested_capital > 0.0 else live_total_assets,
+        state.net_invested_capital if (state.updated_at != "" or state.net_invested_capital != 0.0) else live_total_assets,
         2,
     )
 
-    if live_total_assets <= 0.0 and live_net_invested <= 0.0:
+    if not has_acct or (live_total_assets <= 0.0 and len(state.history) == 0):
         return {
             "has_data": False,
             "mode": "empty",

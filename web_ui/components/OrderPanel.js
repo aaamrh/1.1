@@ -48,8 +48,8 @@ export class OrderPanel {
     }
 
     let bCls = 'status-ok';
-    if (order.status === 'REBALANCE') bCls = 'status-warn';
-    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY') bCls = 'status-buy';
+    if (order.status === 'REBALANCE' || order.status === 'WITHDRAW_SELL') bCls = 'status-warn';
+    if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY' || order.status === 'WITHDRAW_CASH_ONLY') bCls = 'status-buy';
 
     let html = `<div class="status-banner ${bCls}${e0}">${order.headline}</div>`;
 
@@ -90,16 +90,23 @@ export class OrderPanel {
     }
 
     if (order.status !== 'HOLD_NO_ACTION') {
+      const isWithdraw = order.status === 'WITHDRAW_SELL' || order.status === 'WITHDRAW_CASH_ONLY';
+      const btnLabel = isWithdraw
+        ? '我已完成减仓/银证取款（记录新仓位并同步 Git）'
+        : '我已按单确认买入/卖出（记录新仓位并同步 Git）';
+      const cashDesc = isWithdraw
+        ? `取出 ¥${Math.abs(order.added_capital).toLocaleString()} 后，账上实际剩余零头现金（元）：`
+        : '成交后账上实际剩余零头现金（元，含扣减手续费后余额）：';
       html += `
       <div class="commit-footer${e3}">
         <div style="font-size:13px; font-weight:700;">
-          成交后预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong> · 累计本金记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
+          操作后预计留存现金 <strong>${fmtMoney(order.projected_cash)}</strong> · 累计净本金记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
         </div>
-        <button type="button" class="btn btn-mint" id="openCommitPopBtn">我已按单确认买入/卖出（记录新仓位并同步 Git）</button>
+        <button type="button" class="btn btn-mint" id="openCommitPopBtn">${btnLabel}</button>
 
         <div class="popconfirm" id="commitPopBox">
-          <div class="popconfirm-title">确认已完成交易并同步到 GitHub？</div>
-          <div class="popconfirm-desc">成交后账上实际剩余零头现金（元，含扣减手续费后余额）：</div>
+          <div class="popconfirm-title">确认已完成操作并同步到 GitHub？</div>
+          <div class="popconfirm-desc">${cashDesc}</div>
           <input type="number" id="projCashInput" min="0" step="0.01" value="${order.projected_cash.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
           <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
             <input type="checkbox" id="pushGitChk" checked style="accent-color:var(--cobalt);">
