@@ -157,7 +157,7 @@ export class RecordsWindow {
       let deltaStyle = 'color:var(--muted);';
       if (r.delta_shares > 0) {
         deltaText = `+${r.delta_shares}股 (+${r.delta_shares / 100}手)`;
-        deltaStyle = 'color:#14688D; font-weight:900;';
+        deltaStyle = 'color:var(--ink); font-weight:900;';
       } else if (r.delta_shares < 0) {
         deltaText = `${r.delta_shares}股 (${r.delta_shares / 100}手)`;
         deltaStyle = 'color:var(--coral); font-weight:900;';
@@ -172,7 +172,7 @@ export class RecordsWindow {
         : '--';
 
       const tr = document.getElementById('cmp_tr_' + r.code);
-      if (tr) tr.style.background = isHeld ? '#F6F9FF' : '';
+      if (tr) tr.style.background = isHeld ? '#FAF6EE' : '';
       document.getElementById('cmp_name_' + r.code).innerHTML = `${r.name}${heldTag}`;
       animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => '¥' + v.toFixed(3), 360);
       const dayEl = document.getElementById('cmp_day_' + r.code);

@@ -1,16 +1,16 @@
 import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
 
-const COLOR_ABOVE = '#ED4B3E';  // 高于投入本金：暖朱砂红
-const COLOR_BELOW = '#24A876';  // 低于投入本金：松石翠绿
-const COLOR_HS300 = '#7C5DFA';  // 同期沪深300对比曲线：薰衣草紫
+const COLOR_ABOVE = '#DC4437';  // 高于投入本金：克制朱红
+const COLOR_BELOW = '#1F9A68';  // 低于投入本金：克制青绿
+const COLOR_HS300 = '#787166';  // 同期沪深300对比曲线：沉稳暖炭灰（不抢主曲线视觉）
 
 export class ProfitChart {
   constructor({ mount }) {
     this.mount = mount;
-    this.periodMode = 'daily';   // 'daily' | 'monthly' | 'yearly'
-    this.sourceMode = 'account'; // 'account' | 'benchmark12y'
-    this.metricMode = 'amount';  // 'amount' | 'pct'
-    this.showHs300 = false;      // 金额视图默认聚焦自身收益防压缩，比例与12年基准自动开启或手动一键开关
+    this.periodMode = 'daily';
+    this.sourceMode = 'account';
+    this.metricMode = 'amount';
+    this.showHs300 = false;
     this.userToggledHs300 = false;
     this.accountCurve = null;
     this.benchmarkCurve = null;
@@ -46,9 +46,6 @@ export class ProfitChart {
               <button type="button" class="seg-btn active" data-metric="amount">金额</button>
               <button type="button" class="seg-btn" data-metric="pct">比例</button>
             </div>
-            <div class="seg-group">
-              <button type="button" class="seg-btn" id="toggleHs300Btn" title="同屏叠加同期沪深300对比曲线">vs 沪深300</button>
-            </div>
           </div>
         </div>
         <div class="win-body" style="padding:12px 16px 14px;">
@@ -56,8 +53,10 @@ export class ProfitChart {
             <div class="chart-legend">
               <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_ABOVE};"></span>高于本金</span>
               <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_BELOW};"></span>低于本金</span>
-              <span class="legend-item" id="hs300LegendItem" style="display:none;"><span class="legend-swatch" style="background:${COLOR_HS300};"></span>沪深300</span>
-              <span id="chartBaseCapTag">本金 --</span>
+              <label class="hs300-check-label" title="同屏叠加同期沪深300对比曲线">
+                <input type="checkbox" id="toggleHs300Chk">
+                <span>对比沪深300</span>
+              </label>
             </div>
             <div class="chart-headline-metric" id="chartLatestHeadline">--</div>
           </div>
@@ -89,7 +88,7 @@ export class ProfitChart {
       if (!this.userToggledHs300) {
         this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
       }
-      this.syncHs300BtnUi();
+      this.syncHs300Ui();
       this.draw();
     });
 
@@ -103,14 +102,13 @@ export class ProfitChart {
       if (!this.userToggledHs300) {
         this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
       }
-      this.syncHs300BtnUi();
+      this.syncHs300Ui();
       this.draw();
     });
 
-    document.getElementById('toggleHs300Btn').addEventListener('click', () => {
+    document.getElementById('toggleHs300Chk').addEventListener('change', ev => {
       this.userToggledHs300 = true;
-      this.showHs300 = !this.showHs300;
-      this.syncHs300BtnUi();
+      this.showHs300 = ev.target.checked;
       this.draw();
     });
 
@@ -119,11 +117,9 @@ export class ProfitChart {
     stage.addEventListener('mouseleave', () => this.hideHover());
   }
 
-  syncHs300BtnUi() {
-    const btn = document.getElementById('toggleHs300Btn');
-    const leg = document.getElementById('hs300LegendItem');
-    if (btn) btn.classList.toggle('active-purple', this.showHs300);
-    if (leg) leg.style.display = this.showHs300 ? 'inline-flex' : 'none';
+  syncHs300Ui() {
+    const chk = document.getElementById('toggleHs300Chk');
+    if (chk) chk.checked = this.showHs300;
   }
 
   update(accountCurve, benchmarkCurve) {
@@ -131,7 +127,7 @@ export class ProfitChart {
     if (benchmarkCurve) {
       this.benchmarkCurve = benchmarkCurve;
     }
-    this.syncHs300BtnUi();
+    this.syncHs300Ui();
     this.draw();
   }
 
@@ -146,15 +142,13 @@ export class ProfitChart {
 
   draw() {
     const svg = document.getElementById('profitSvg');
-    const baseTag = document.getElementById('chartBaseCapTag');
     const headline = document.getElementById('chartLatestHeadline');
     const pts = this.getActivePoints();
 
     if (!pts || pts.length === 0) {
-      baseTag.textContent = '本金 --';
       headline.textContent = '尚无日度记录';
       svg.innerHTML = `
-        <text x="300" y="102" text-anchor="middle" fill="#5C5852" font-size="13" font-weight="800">
+        <text x="300" y="102" text-anchor="middle" fill="#66615B" font-size="13" font-weight="800">
           确认建仓后自动按【日 / 月 / 年】生成本金分界红绿收益曲线
         </text>
       `;
@@ -164,8 +158,6 @@ export class ProfitChart {
 
     const lastPt = pts[pts.length - 1];
     const isAmt = this.metricMode === 'amount';
-    baseTag.textContent = `本金 ${fmtExactMoney(lastPt.net_invested)}`;
-
     const cls = pnlClass(lastPt.pnl);
     headline.className = 'chart-headline-metric ' + cls;
     headline.textContent = isAmt
@@ -216,12 +208,12 @@ export class ProfitChart {
         : `${tv > 0.004 ? '+' : ''}${tv.toFixed(2)}%`;
       gridHtml += `
         <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#EAE4DA" stroke-width="1"/>
-        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#5C5852" font-size="10.5" font-weight="700">${label}</text>
+        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#66615B" font-size="10.5" font-weight="700">${label}</text>
       `;
     }
 
     gridHtml += `
-      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.65"/>
+      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="4 3" opacity="0.55"/>
     `;
 
     let xLabelsHtml = '';
@@ -241,7 +233,7 @@ export class ProfitChart {
       const cx = xOf(idx);
       const anchor = idx === 0 ? 'start' : (idx === pts.length - 1 ? 'end' : 'middle');
       xLabelsHtml += `
-        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#5C5852" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#66615B" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
       `;
     });
 
@@ -256,10 +248,10 @@ export class ProfitChart {
     if (this.showHs300) {
       const hsPts = this.coords.map(c => `${c.x.toFixed(2)},${c.hy.toFixed(2)}`).join(' ');
       const hsCircles = this.coords.length <= 18
-        ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="3" fill="#FFFFFF" stroke="${COLOR_HS300}" stroke-width="1.8"/>`).join('')
-        : `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.hy.toFixed(2)}" r="3.6" fill="${COLOR_HS300}" stroke="#1A1A1A" stroke-width="1.3"/>`;
+        ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="2.8" fill="#FFFFFF" stroke="${COLOR_HS300}" stroke-width="1.6"/>`).join('')
+        : `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.hy.toFixed(2)}" r="3.4" fill="${COLOR_HS300}"/>`;
       hs300LayerHtml = `
-        <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="2.1" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+        <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="1.8" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
         ${hsCircles}
       `;
     }
@@ -268,11 +260,11 @@ export class ProfitChart {
     if (this.coords.length <= 18) {
       this.coords.forEach(c => {
         const dotColor = c.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
-        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.6" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.2"/>`;
+        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.5" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.1"/>`;
       });
     } else {
       const endColor = lastC.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
-      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4.2" fill="${endColor}" stroke="#1A1A1A" stroke-width="1.5"/>`;
+      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4" fill="${endColor}" stroke="#1A1A1A" stroke-width="1.4"/>`;
     }
 
     svg.innerHTML = `
@@ -284,12 +276,12 @@ export class ProfitChart {
           <rect x="0" y="${zeroY.toFixed(2)}" width="${W}" height="${(H - zeroY).toFixed(2)}"/>
         </clipPath>
         <linearGradient id="gradAboveRed" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${COLOR_ABOVE}" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="${COLOR_ABOVE}" stop-opacity="0.03"/>
+          <stop offset="0%" stop-color="${COLOR_ABOVE}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${COLOR_ABOVE}" stop-opacity="0.02"/>
         </linearGradient>
         <linearGradient id="gradBelowGreen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${COLOR_BELOW}" stop-opacity="0.04"/>
-          <stop offset="100%" stop-color="${COLOR_BELOW}" stop-opacity="0.28"/>
+          <stop offset="0%" stop-color="${COLOR_BELOW}" stop-opacity="0.02"/>
+          <stop offset="100%" stop-color="${COLOR_BELOW}" stop-opacity="0.22"/>
         </linearGradient>
       </defs>
       ${gridHtml}
@@ -297,16 +289,16 @@ export class ProfitChart {
       ${hs300LayerHtml}
       <g clip-path="url(#clipAboveBase)">
         <path d="${areaPath}" fill="url(#gradAboveRed)"/>
-        <polyline points="${linePts}" fill="none" stroke="${COLOR_ABOVE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="${linePts}" fill="none" stroke="${COLOR_ABOVE}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
       <g clip-path="url(#clipBelowBase)">
         <path d="${areaPath}" fill="url(#gradBelowGreen)"/>
-        <polyline points="${linePts}" fill="none" stroke="${COLOR_BELOW}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="${linePts}" fill="none" stroke="${COLOR_BELOW}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
       ${dotsHtml}
-      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle id="chartHoverHsDot" cx="0" cy="0" r="4.5" fill="${COLOR_HS300}" stroke="#1A1A1A" stroke-width="1.6" visibility="hidden"/>
-      <circle id="chartHoverDot" cx="0" cy="0" r="5.2" fill="${COLOR_ABOVE}" stroke="#1A1A1A" stroke-width="1.8" visibility="hidden"/>
+      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.2" stroke-dasharray="3 3" visibility="hidden"/>
+      <circle id="chartHoverHsDot" cx="0" cy="0" r="4.2" fill="${COLOR_HS300}" stroke="#FFFFFF" stroke-width="1.5" visibility="hidden"/>
+      <circle id="chartHoverDot" cx="0" cy="0" r="5" fill="${COLOR_ABOVE}" stroke="#1A1A1A" stroke-width="1.6" visibility="hidden"/>
     `;
   }
 
@@ -357,7 +349,7 @@ export class ProfitChart {
     const excessPct = p.pnl_pct - hsPct;
     const hsRowsHtml = this.showHs300
       ? `
-        <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
+        <div class="chart-tt-row"><span>同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
         <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtExactMoney(excessAmt, true)} (${fmtPct(excessPct, true)})</strong></div>
       `
       : '';

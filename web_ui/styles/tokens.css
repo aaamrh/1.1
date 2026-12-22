@@ -1,29 +1,18 @@
 :root {
   --bg-cream: #F5EFE6;
-  --dot-color: #D6CEC2;
+  --dot-color: #D9D1C5;
   --ink: #1A1A1A;
+  --ink-hover: #323232;
   --paper: #FFFFFF;
-  --paper-soft: #FAF7F2;
+  --paper-soft: #F7F4EE;
+  --bar-bg: #EFEAE1;
 
-  /* 借鉴图二、图三的温润插画色系（消除高饱和荧光纯蓝眩光） */
-  --coral: #ED4B3E;
-  --coral-soft: #FFF1EF;
-  --sky: #38B6E8;
-  --sky-hover: #24A1D4;
-  --sky-soft: #EBF8FE;
-  --indigo: #4B6BFB;
-  --indigo-hover: #3B59E0;
-  --indigo-soft: #E5ECFF;
-  --mint: #24A876;
-  --mint-hover: #1D9164;
-  --mint-soft: #E8F8F1;
-  --purple: #7C5DFA;
-  --purple-soft: #F1EDFF;
-  --amber: #F4BE37;
-  --amber-soft: #FFF8E3;
-  --pink: #F272A8;
+  /* 全站严格限制功能色：仅主标题点睛与 A 股盈亏数据本身使用红绿，其余控件全部采用克制纸墨色 */
+  --coral: #DC4437;
+  --mint: #1F9A68;
+  --bench-gray: #787166;
 
-  --muted: #5C5852;
+  --muted: #66615B;
   --line-light: #EAE4DA;
   --border-w: 2px;
   --shadow-md: 4px 4px 0px #1A1A1A;
@@ -31,12 +20,12 @@
 }
 
 ::selection {
-  background: #FCE38A;
+  background: #EFE3B8;
   color: #1A1A1A;
 }
 
 ::-moz-selection {
-  background: #FCE38A;
+  background: #EFE3B8;
   color: #1A1A1A;
 }
 
@@ -53,7 +42,7 @@ body {
   margin: 0;
   font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif;
   background-color: var(--bg-cream);
-  background-image: radial-gradient(var(--dot-color) 1.35px, transparent 1.35px);
+  background-image: radial-gradient(var(--dot-color) 1.3px, transparent 1.3px);
   background-size: 20px 20px;
   color: var(--ink);
   line-height: 1.5;
@@ -85,7 +74,7 @@ button,
 .seg-btn,
 .flow-btn,
 .eyebrow-pill,
-.badge-purple,
+.badge-neutral,
 .win-bar,
 .step-head,
 .copy-code-icon {
@@ -154,9 +143,9 @@ button,
   color: #FFFFFF;
   font-size: 12px;
   font-weight: 800;
-  padding: 4px 11px;
-  border-radius: 7px;
-  letter-spacing: 0.5px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.4px;
   margin-bottom: 7px;
 }
 
@@ -169,7 +158,7 @@ button,
 
 .hero-title {
   margin: 0;
-  font-size: 29px;
+  font-size: 28px;
   font-weight: 900;
   letter-spacing: -0.5px;
   line-height: 1.2;
@@ -179,12 +168,12 @@ button,
   color: var(--coral);
 }
 
-.badge-purple {
+.badge-neutral {
   display: inline-block;
-  background: var(--purple);
-  color: #FFFFFF;
-  font-size: 13px;
-  font-weight: 700;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
   padding: 4px 12px;
   border-radius: 7px;
   border: 1.5px solid var(--ink);

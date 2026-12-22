@@ -8,14 +8,6 @@ import {
   setButtonBusy,
 } from '../utils/format.js';
 
-/* 图三同款黑边糖果圆点色盘 */
-const ROLE_COLORS = {
-  '512890': '#F4BE37',
-  '159915': '#38B6E8',
-  '518880': '#F272A8',
-  '511220': '#24A876',
-};
-
 export class HoldingsLedger {
   constructor({ mount, onComputePlan, onConfirmManualSave }) {
     this.mount = mount;
@@ -51,7 +43,7 @@ export class HoldingsLedger {
               <input type="number" id="cashInput" min="0" step="10" value="0">
               <div class="cash-field-note">收到ETF现金分红直接改此处，试算自动再投入</div>
             </div>
-            <div class="cash-field" id="flowCashField" style="background:var(--sky-soft);">
+            <div class="cash-field" id="flowCashField">
               <div class="cash-field-head">
                 <label for="addedCapInput" id="flowFieldLabel">新增转入金额</label>
                 <div class="flow-toggle" id="flowToggleGroup">
@@ -129,10 +121,8 @@ export class HoldingsLedger {
   setFlowDirection(dir) {
     this.flowDirection = dir === 'out' ? 'out' : 'in';
     const isOut = this.flowDirection === 'out';
-    const field = document.getElementById('flowCashField');
     const lbl = document.getElementById('flowFieldLabel');
     const note = document.getElementById('flowFieldNote');
-    field.style.background = isOut ? 'var(--amber-soft)' : 'var(--sky-soft)';
     lbl.textContent = isOut ? '计划取款金额' : '新增转入金额';
     note.textContent = isOut
       ? '拟从证券账户取回银行卡的金额，现金不够时自动算减仓'
@@ -165,14 +155,12 @@ export class HoldingsLedger {
     if (!alreadyBuilt) {
       box.innerHTML = '';
       specs.forEach(sp => {
-        const dotColor = ROLE_COLORS[sp.code] || '#1A1A1A';
         const div = document.createElement('div');
         div.id = 'row_' + sp.code;
         div.className = 'etf-item-row';
         div.innerHTML = `
           <div>
             <div class="etf-identity">
-              <span class="role-dot" style="background:${dotColor};"></span>
               ${renderCopyCodeHtml(sp.code)}
               <span>${sp.name}</span>
               <span class="held-badge" id="badge_${sp.code}" style="display:none;">持仓中</span>

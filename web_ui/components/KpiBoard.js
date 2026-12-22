@@ -21,25 +21,19 @@ export class KpiBoard {
       <div class="kpi-grid" id="kpiGridRoot">
         <div class="kpi-card">
           <div class="kpi-label">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span class="role-dot" style="width:10px; height:10px; background:var(--sky);"></span>
-              账户当前总资产
-            </span>
+            <span>账户当前总资产</span>
             <span>市值 + 现金</span>
           </div>
-          <div class="kpi-value" id="kpiTotalAssets">¥0</div>
-          <div class="kpi-sub">持仓市值 <span id="kpiHoldVal">¥0</span> · 可用资金 <span id="kpiCashVal">¥0</span></div>
+          <div class="kpi-value" id="kpiTotalAssets">¥0.00</div>
+          <div class="kpi-sub">持仓市值 <span id="kpiHoldVal">¥0.00</span> · 可用资金 <span id="kpiCashVal">¥0.00</span></div>
         </div>
 
         <div class="kpi-card" id="kpiBaseCard">
           <div class="kpi-label">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span class="role-dot" style="width:10px; height:10px; background:var(--amber);"></span>
-              累计净投入本金
-            </span>
+            <span>累计净投入本金</span>
             <button type="button" class="tiny-link" id="openBasePopBtn">校准本金</button>
           </div>
-          <div class="kpi-value" id="kpiNetInvested">¥0</div>
+          <div class="kpi-value" id="kpiNetInvested">¥0.00</div>
           <div class="kpi-sub">转入累加 · 取款扣减 · 分红归入收益</div>
 
           <div class="popconfirm pop-top-left" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
@@ -55,25 +49,19 @@ export class KpiBoard {
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span class="role-dot" style="width:10px; height:10px; background:var(--purple);"></span>
-              累计净收益 / 亏损
-            </span>
+            <span>累计净收益 / 亏损</span>
             <span class="num" id="kpiTotalPctBadge">0.00%</span>
           </div>
-          <div class="kpi-value pnl-flat" id="kpiTotalPnl">¥0</div>
-          <div class="kpi-sub" id="kpiSinceLast">较上次保存变动：¥0</div>
+          <div class="kpi-value pnl-flat" id="kpiTotalPnl">¥0.00</div>
+          <div class="kpi-sub" id="kpiSinceLast">较上次保存变动：¥0.00</div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span class="role-dot" style="width:10px; height:10px; background:var(--pink);"></span>
-              今日盘中浮动盈亏
-            </span>
+            <span>今日盘中浮动盈亏</span>
             <span class="num" id="kpiTodayPctBadge">0.00%</span>
           </div>
-          <div class="kpi-value pnl-flat" id="kpiTodayPnl">¥0</div>
+          <div class="kpi-value pnl-flat" id="kpiTodayPnl">¥0.00</div>
           <div class="kpi-sub">对比昨日收盘市值涨跌</div>
         </div>
       </div>

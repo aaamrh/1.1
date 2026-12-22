@@ -1,4 +1,4 @@
-/* 右上角一体化悬浮状态胶囊 */
+/* 右上角一体化悬浮状态胶囊（纯净白底墨边） */
 .hud-pill {
   position: fixed;
   top: 16px;
@@ -6,7 +6,7 @@
   z-index: 95;
   display: inline-flex;
   align-items: center;
-  height: 40px;
+  height: 38px;
   gap: 8px;
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -39,38 +39,36 @@
 }
 
 .live-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--mint);
-  border: 1.5px solid var(--ink);
   flex-shrink: 0;
-  transition: background-color 180ms ease;
 }
 
 .live-dot.closed {
-  background: #9E9689;
+  background: #A69F94;
 }
 
 .hud-divider {
-  width: 1.5px;
-  height: 16px;
-  background: var(--line-light);
+  width: 1px;
+  height: 15px;
+  background: #DDD6CA;
 }
 
 .hud-auto-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 26px;
-  min-width: 54px;
+  height: 24px;
+  min-width: 52px;
   padding: 0 9px;
   border-radius: 999px;
-  border: 1.5px solid var(--ink);
-  background: var(--mint-soft);
-  color: #13734E;
+  border: 1.5px solid #D5CEC2;
+  background: var(--paper-soft);
+  color: var(--ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   transition: background-color 140ms ease, color 140ms ease;
@@ -78,7 +76,6 @@
 
 .hud-auto-chip.paused,
 .hud-auto-chip.closed {
-  background: #EFECE6;
   color: var(--muted);
 }
 
@@ -86,57 +83,57 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: 50%;
   border: 1.5px solid var(--ink);
-  background: var(--sky);
-  color: var(--ink);
+  background: var(--ink);
+  color: #FFFFFF;
   outline: none;
   transition: background-color 140ms ease, opacity 140ms ease;
 }
 
 .hud-refresh-btn:hover:not(:disabled) {
-  background: var(--sky-hover);
+  background: var(--ink-hover);
 }
 
 .hud-refresh-btn:disabled {
-  opacity: 0.78;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
 .hud-refresh-btn svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 
 .hud-refresh-btn.is-loading svg {
   animation: spin360 0.65s linear infinite;
 }
 
-/* 轻巧单行完成提示 Toast（参考图二天青蓝配色，不再弹多余加载框） */
+/* 轻提示 Toast（纯粹墨黑与白底，零彩色阴影） */
 .notice-pop {
   position: fixed;
-  top: 64px;
+  top: 62px;
   right: 22px;
   z-index: 100;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  min-height: 40px;
+  gap: 8px;
+  min-height: 38px;
   background: var(--ink);
   color: #FFFFFF;
   border: 2px solid var(--ink);
-  border-radius: 11px;
-  padding: 8px 15px 8px 12px;
-  box-shadow: 3px 3px 0px var(--sky);
+  border-radius: 10px;
+  padding: 7px 14px 7px 12px;
+  box-shadow: 3px 3px 0px rgba(26, 26, 26, 0.22);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: translateY(-6px) scale(0.96);
   transition-property: opacity, transform, visibility;
-  transition-duration: 170ms;
+  transition-duration: 160ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -148,11 +145,10 @@
 
 .notice-done-dot {
   display: inline-flex;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--sky);
-  border: 1.5px solid #FFFFFF;
+  background: #FFFFFF;
   color: var(--ink);
   align-items: center;
   justify-content: center;
@@ -160,18 +156,17 @@
 }
 
 .uiv-text {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   color: inherit;
   white-space: nowrap;
 }
 
-/* 按钮内联旋转小圆环（单按钮就地 Loading 禁用） */
 .btn-spinner {
   display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin360 0.65s linear infinite;
@@ -194,11 +189,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 22px;
   background: rgba(245, 239, 230, 0.92);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(5px);
   transition-property: opacity, visibility;
-  transition-duration: 220ms;
+  transition-duration: 200ms;
   transition-timing-function: ease-out;
 }
 
@@ -209,18 +204,18 @@
 }
 
 .uiv-cube-lg {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   position: relative;
 }
 
 .uiv-cube-lg::before {
   content: "";
-  width: 40px;
-  height: 6px;
-  background: rgba(26, 26, 26, 0.20);
+  width: 36px;
+  height: 5px;
+  background: rgba(26, 26, 26, 0.18);
   position: absolute;
-  top: 52px;
+  top: 47px;
   left: 0;
   border-radius: 50%;
   animation: uivShadow 0.5s linear infinite;
@@ -230,27 +225,25 @@
   content: "";
   width: 100%;
   height: 100%;
-  background: var(--sky);
-  border: 2px solid var(--ink);
-  box-sizing: border-box;
+  background: var(--ink);
+  border-radius: 5px;
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 5px;
   animation: uivJumpLg 0.5s linear infinite;
 }
 
 @keyframes uivJumpLg {
   15% { border-bottom-right-radius: 4px; }
-  25% { transform: translateY(8px) rotate(22.5deg); }
-  50% { transform: translateY(16px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 32px; }
-  75% { transform: translateY(8px) rotate(67.5deg); }
+  25% { transform: translateY(7px) rotate(22.5deg); }
+  50% { transform: translateY(14px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 28px; }
+  75% { transform: translateY(7px) rotate(67.5deg); }
   100% { transform: translateY(0) rotate(90deg); }
 }
 
 @keyframes uivShadow {
   0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(1.24, 1); }
+  50% { transform: scale(1.22, 1); }
 }
 
 @keyframes spin360 {
@@ -259,30 +252,30 @@
 }
 
 @keyframes numPop {
-  0% { transform: translateY(2px) scale(0.985); }
-  55% { transform: translateY(-1px) scale(1.02); }
+  0% { transform: translateY(1.5px) scale(0.99); }
+  55% { transform: translateY(-0.5px) scale(1.015); }
   100% { transform: translateY(0) scale(1); }
 }
 
 .num-ticking {
   display: inline-block;
-  animation: numPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: numPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes stepSlideIn {
-  0% { opacity: 0; transform: translateY(8px); }
+  0% { opacity: 0; transform: translateY(6px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
 .anim-enter {
-  animation: stepSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stepSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.anim-d1 { animation-delay: 40ms; }
-.anim-d2 { animation-delay: 80ms; }
-.anim-d3 { animation-delay: 120ms; }
+.anim-d1 { animation-delay: 35ms; }
+.anim-d2 { animation-delay: 70ms; }
+.anim-d3 { animation-delay: 105ms; }
 
-/* 按钮体系：Hover 保持 0 位移彻底根除边缘鬼畜抖动，仅在 :active 按下时反馈，加载时直接禁用 */
+/* 按钮体系：全站统一纯粹黑白双层级（主按钮深墨黑，次按钮纯白墨边），Hover 零位移防抖动 */
 .btn {
   outline: none;
   font-family: inherit;
@@ -292,7 +285,7 @@
   font-size: 14px;
   font-weight: 800;
   box-shadow: var(--shadow-sm);
-  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease, opacity 130ms ease;
+  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 
 .btn:active:not(:disabled) {
@@ -301,32 +294,32 @@
 }
 
 .btn:disabled {
-  opacity: 0.72;
+  opacity: 0.68;
   cursor: not-allowed;
 }
 
-/* 主试算按钮：温润深炭黑配天青色微光呼应（告别刺眼大面积荧光蓝） */
 .btn-primary-calc {
   width: 100%;
-  background: #232529;
+  background: var(--ink);
   color: #FFFFFF;
   font-size: 15px;
-  padding: 12px 18px;
-  box-shadow: 4px 4px 0px var(--sky);
+  padding: 11px 18px;
+  box-shadow: 3px 3px 0px #8C857B;
 }
 
 .btn-primary-calc:hover:not(:disabled) {
-  background: #343840;
+  background: var(--ink-hover);
 }
 
 .btn-mint {
-  background: var(--mint);
+  background: var(--ink);
   color: #FFFFFF;
-  padding: 9px 16px;
+  padding: 8px 15px;
+  box-shadow: 3px 3px 0px #8C857B;
 }
 
 .btn-mint:hover:not(:disabled) {
-  background: var(--mint-hover);
+  background: var(--ink-hover);
 }
 
 .btn-secondary {
@@ -334,7 +327,7 @@
   color: var(--ink);
   border: 1.5px solid var(--ink);
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 5px 13px;
   font-size: 12px;
   box-shadow: 2px 2px 0px var(--ink);
   white-space: nowrap;
@@ -342,10 +335,10 @@
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #F1ECE3;
+  background: var(--paper-soft);
 }
 
-/* 股票代码分段下划线可复制组件（Hover 零缩放位移） */
+/* 股票代码分段下划线可复制组件 */
 .copy-code {
   display: inline-flex;
   align-items: center;
@@ -357,40 +350,37 @@
 .copy-code-text {
   font-weight: 900;
   font-variant-numeric: tabular-nums;
-  border-bottom: 1.5px dashed #8B8478;
+  border-bottom: 1.5px dashed #9A9387;
   padding-bottom: 1px;
   line-height: 1.25;
-  transition: color 130ms ease, border-color 130ms ease;
+  transition: color 120ms ease, border-color 120ms ease;
 }
 
 .copy-code:hover .copy-code-text {
-  color: var(--indigo);
-  border-bottom-color: var(--indigo);
+  color: #000000;
+  border-bottom-color: var(--ink);
 }
 
 .copy-code-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #787166;
-  transition: color 130ms ease;
+  color: #8A8377;
+  transition: color 120ms ease;
   flex-shrink: 0;
 }
 
 .copy-code:hover .copy-code-icon {
-  color: var(--indigo);
+  color: var(--ink);
 }
 
-.copy-code.copied .copy-code-text {
+.copy-code.copied .copy-code-text,
+.copy-code.copied .copy-code-icon {
   color: var(--mint);
   border-bottom-color: var(--mint);
 }
 
-.copy-code.copied .copy-code-icon {
-  color: var(--mint);
-}
-
-/* 顶部4格盈亏看板（Hover 零位移防抖动，融入图二、图三顶部色点标识） */
+/* 顶部4格盈亏看板（纯白纸面 + 墨黑描边，去除多余彩点） */
 .kpi-grid {
   position: relative;
   display: grid;
@@ -414,11 +404,6 @@
   border-radius: 14px;
   padding: 14px 16px;
   box-shadow: var(--shadow-md);
-  transition: background-color 140ms ease;
-}
-
-.kpi-card:hover {
-  background: #FFFDF9;
 }
 
 .pop-host-active {
@@ -430,8 +415,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 800;
   color: var(--muted);
   margin-bottom: 5px;
 }
@@ -451,7 +436,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 复古描边桌面窗口容器（已移除多窗口顶栏闪烁条） */
+/* 桌面窗口容器 */
 .win-box {
   position: relative;
   background: var(--paper);
@@ -468,27 +453,27 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 15px;
-  background: #EFEAE1;
+  padding: 8px 15px;
+  background: var(--bar-bg);
   border-bottom: 2px solid var(--ink);
   border-radius: 13.5px 13.5px 0 0;
 }
 
 .win-dots {
   display: flex;
-  gap: 7px;
+  gap: 6px;
 }
 
 .win-dot {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   border: 1.5px solid var(--ink);
 }
 
-.dot-r { background: #ED4B3E; }
-.dot-y { background: #F4BE37; }
-.dot-g { background: #24A876; }
+.dot-r { background: #E56B60; }
+.dot-y { background: #E8C15A; }
+.dot-g { background: #5AB887; }
 
 .win-title {
   font-size: 13px;
@@ -497,7 +482,7 @@
 }
 
 .win-spacer {
-  width: 44px;
+  width: 40px;
   flex-shrink: 0;
 }
 
@@ -505,11 +490,10 @@
   padding: 16px 18px;
 }
 
-/* 主双栏并排紧凑布局：左栏账本，右栏上下叠放【本月操作单 + 日月年双色收益曲线】 */
 .main-grid {
   position: relative;
   display: grid;
-  grid-template-columns: 496px 1fr;
+  grid-template-columns: 492px 1fr;
   gap: 18px;
   align-items: start;
 }
@@ -524,7 +508,7 @@
   .main-grid { grid-template-columns: 1fr; }
 }
 
-/* 收益曲线图表组件（紧凑黄金长宽比 + 红绿双色图例） */
+/* 收益曲线组件：精简无外框开关，视觉完全聚焦红绿曲线 */
 .chart-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -534,11 +518,11 @@
 
 .seg-group {
   display: inline-flex;
-  background: var(--paper);
-  border: 1.5px solid var(--ink);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1.5px solid #C8C0B3;
+  border-radius: 7px;
+  padding: 1.5px;
+  gap: 1px;
 }
 
 .seg-btn {
@@ -547,63 +531,20 @@
   font-weight: 800;
   border: none;
   border-radius: 5px;
-  padding: 2px 9px;
+  padding: 2px 8px;
   background: transparent;
   color: var(--muted);
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.seg-btn:hover:not(.active) {
-  background: var(--paper-soft);
+.seg-btn:hover:not(.active):not(.active-bench) {
   color: var(--ink);
 }
 
-.seg-btn.active {
+.seg-btn.active,
+.seg-btn.active-bench {
   background: var(--ink);
   color: #FFFFFF;
-}
-
-.seg-btn.active-purple {
-  background: var(--purple);
-  color: #FFFFFF;
-}
-
-.pending-withdraw-card {
-  position: relative;
-  background: var(--amber-soft);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  box-shadow: 3px 3px 0px var(--ink);
-}
-
-.pending-withdraw-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.pending-withdraw-title {
-  font-size: 13.5px;
-  font-weight: 900;
-  color: #6E4300;
-}
-
-.pending-withdraw-sub {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-  margin-top: 4px;
-}
-
-.withdraw-btn-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
 }
 
 .chart-summary-row {
@@ -617,24 +558,40 @@
 
 .chart-legend {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .legend-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 1.2px solid var(--ink);
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.hs300-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.hs300-check-label input {
+  accent-color: var(--ink);
+  margin: 0;
+  cursor: pointer;
 }
 
 .chart-headline-metric {
@@ -704,68 +661,52 @@
   background: var(--paper-soft);
   border-radius: 8px;
   padding: 7px 11px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
-/* 左侧 ETF 列表：融入图三第2行同款高颜值描边内嵌色条卡片风格 */
+/* 左侧 ETF 列表：去除套娃方框、彩点与彩色粗边，回归素雅底线列表 */
 .etf-item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 10px 10px;
-  margin-bottom: 7px;
-  border-radius: 10px;
-  border: 1.5px solid var(--line-light);
-  background: var(--paper);
-  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--line-light);
+  transition: background-color 140ms ease, opacity 140ms ease;
 }
 
 .etf-item-row.is-held {
-  background: #EEF3FE;
-  border-color: var(--ink);
-  box-shadow: inset 4.5px 0 0 var(--indigo);
-  padding-left: 13px;
+  background: #FAF6EE;
+  border-radius: 8px;
 }
 
 .etf-item-row.is-empty {
-  opacity: 0.78;
+  opacity: 0.72;
 }
 
 .etf-item-row.is-empty:focus-within,
 .etf-item-row.is-empty:hover {
   opacity: 1;
-  border-color: #C5BDB0;
 }
 
 .held-badge {
   display: inline-block;
-  background: var(--mint);
-  color: #FFFFFF;
+  background: #EAE4D7;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 800;
   padding: 1px 7px;
-  border-radius: 6px;
-  border: 1.5px solid var(--ink);
-  box-shadow: 1.5px 1.5px 0px var(--ink);
+  border-radius: 5px;
   margin-left: 4px;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
 .etf-identity {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 800;
   font-size: 15px;
-}
-
-.role-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1.6px solid var(--ink);
-  flex-shrink: 0;
 }
 
 .etf-sub-line {
@@ -773,7 +714,6 @@
   font-weight: 700;
   color: var(--muted);
   margin-top: 3px;
-  padding-left: 22px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -789,7 +729,7 @@
   width: 25px;
   height: 32px;
   border-radius: 7px;
-  border: 1.5px solid #CFC8BC;
+  border: 1.5px solid #D5CEC2;
   background: var(--paper);
   color: var(--ink);
   font-size: 15px;
@@ -801,7 +741,7 @@
 
 .step-adj:hover {
   border-color: var(--ink);
-  background: var(--sky-soft);
+  background: var(--paper-soft);
 }
 
 input[type="number"] {
@@ -812,18 +752,17 @@ input[type="number"] {
   font-size: 15px;
   font-weight: 800;
   color: var(--ink);
-  background: var(--paper-soft);
+  background: var(--paper);
   border: 1.5px solid #CFC8BC;
   border-radius: 8px;
   text-align: right;
   outline: none;
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 input[type="number"]:focus {
-  background: #FFFFFF;
   border-color: var(--ink);
-  box-shadow: 2px 2px 0px var(--sky);
+  box-shadow: 2px 2px 0px var(--ink);
 }
 
 .cash-grid {
@@ -837,8 +776,7 @@ input[type="number"]:focus {
   background: var(--paper-soft);
   border-radius: 10px;
   padding: 10px 12px;
-  border: 1.5px solid var(--line-light);
-  transition: background-color 0.15s ease;
+  border: 1px solid var(--line-light);
 }
 
 .cash-field-head {
@@ -875,7 +813,7 @@ input[type="number"]:focus {
 .flow-toggle {
   display: inline-flex;
   background: var(--paper);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid #C8C0B3;
   border-radius: 6px;
   padding: 1px;
   gap: 1px;
@@ -893,14 +831,10 @@ input[type="number"]:focus {
   user-select: none;
 }
 
-.flow-btn.active-in {
-  background: var(--sky);
-  color: var(--ink);
-}
-
+.flow-btn.active-in,
 .flow-btn.active-out {
-  background: var(--amber);
-  color: var(--ink);
+  background: var(--ink);
+  color: #FFFFFF;
 }
 
 .manual-sync-bar {
@@ -912,45 +846,39 @@ input[type="number"]:focus {
   gap: 8px;
 }
 
-/* 右侧操作单（融入图二柔和分层色） */
+/* 右侧操作单：统一素雅暖米纸底，去除红蓝绿花哨大色块背景 */
 .status-banner {
-  border: 2px solid var(--ink);
-  border-radius: 11px;
-  padding: 12px 15px;
-  font-size: 14.5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 14px;
   font-weight: 900;
-  box-shadow: var(--shadow-sm);
+  background: var(--paper-soft);
+  color: var(--ink);
 }
-
-.status-ok { background: var(--mint-soft); color: #106846; }
-.status-buy { background: var(--sky-soft); color: #0E587A; }
-.status-warn { background: var(--amber-soft); color: #784B00; }
 
 .step-card {
-  border-radius: 12px;
-  padding: 13px 15px;
-  margin-top: 13px;
-  border: 1.5px solid rgba(26, 26, 26, 0.12);
+  border-radius: 11px;
+  padding: 12px 14px;
+  margin-top: 12px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line-light);
 }
-
-.step-sell { background: var(--coral-soft); }
-.step-buy { background: var(--sky-soft); }
-.step-alert { background: var(--amber-soft); }
 
 .step-head {
   display: inline-block;
   background: var(--ink);
   color: #FFFFFF;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
-  padding: 3px 10px;
-  border-radius: 6px;
-  margin-bottom: 8px;
+  padding: 2px 9px;
+  border-radius: 5px;
+  margin-bottom: 7px;
 }
 
-.step-sell .step-head { background: var(--coral); }
-.step-buy .step-head { background: #1A7FA8; }
-.step-alert .step-head { background: #C97A08; }
+.step-sell .step-head {
+  background: var(--coral);
+}
 
 .action-item {
   display: flex;
@@ -958,8 +886,8 @@ input[type="number"]:focus {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 8px 4px;
-  border-bottom: 1px solid rgba(26, 26, 26, 0.08);
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line-light);
   font-size: 13.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -971,7 +899,7 @@ input[type="number"]:focus {
 }
 
 .action-qty {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 900;
 }
 
@@ -984,10 +912,48 @@ input[type="number"]:focus {
   gap: 12px;
   padding-top: 13px;
   margin-top: 13px;
-  border-top: 1.5px dashed #CFC8BC;
+  border-top: 1.5px dashed #D6CEC2;
 }
 
-/* Popconfirm 气泡二次确认框（参考图二 Popconfirm 柔和薰衣草紫与松石绿搭配，零刺眼荧光蓝） */
+.pending-withdraw-card {
+  position: relative;
+  background: var(--paper-soft);
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: 3px 3px 0px var(--ink);
+}
+
+.pending-withdraw-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.pending-withdraw-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.pending-withdraw-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.withdraw-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Popconfirm 气泡二次确认框（统一墨黑描边与墨黑阴影） */
 .popconfirm {
   position: absolute;
   right: 0;
@@ -997,7 +963,7 @@ input[type="number"]:focus {
   border: 2px solid var(--ink);
   border-radius: 12px;
   padding: 14px;
-  box-shadow: 4px 4px 0px var(--purple);
+  box-shadow: 4px 4px 0px var(--ink);
   z-index: 90;
   opacity: 0;
   visibility: hidden;
@@ -1045,11 +1011,11 @@ input[type="number"]:focus {
 
 .btn-mini {
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   padding: 5px 13px;
   border-radius: 7px;
-  border: 2px solid var(--ink);
+  border: 1.5px solid var(--ink);
   box-shadow: 2px 2px 0px var(--ink);
   transition: background-color 110ms ease, opacity 110ms ease;
 }
@@ -1060,7 +1026,7 @@ input[type="number"]:focus {
 }
 
 .btn-mini:disabled {
-  opacity: 0.72;
+  opacity: 0.68;
   cursor: not-allowed;
 }
 
@@ -1074,12 +1040,12 @@ input[type="number"]:focus {
 }
 
 .btn-mini-ok {
-  background: var(--mint);
+  background: var(--ink);
   color: #FFFFFF;
 }
 
 .btn-mini-ok:hover:not(:disabled) {
-  background: var(--mint-hover);
+  background: var(--ink-hover);
 }
 
 /* 底部对照表与历史记录切换 */
@@ -1135,7 +1101,7 @@ th:nth-child(2), td:nth-child(2) {
 th {
   color: var(--muted);
   font-weight: 800;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
 }
 
 tr:last-child td {
@@ -1147,13 +1113,14 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background-color: #FAF6ED !important;
+  background-color: #FAF6EE !important;
 }
 
 .tiny-link {
   font-size: 12px;
-  color: #2B59C3;
+  color: var(--muted);
   text-decoration: underline;
+  text-underline-offset: 2px;
   background: none;
   border: none;
   font-weight: 800;
