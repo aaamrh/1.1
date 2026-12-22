@@ -1,11 +1,11 @@
 {
   "holdings": {
-    "512890": 800,
+    "512890": 1200,
     "159915": 0,
     "518880": 0,
-    "511220": 900
+    "511220": 800
   },
-  "available_cash": 12.99,
+  "available_cash": 531.09,
   "net_invested_capital": 10095.99,
   "cost_prices": {
     "512890": 1.23,
@@ -21,7 +21,15 @@
       "total_pnl": -3.4,
       "total_pnl_pct": -0.000337,
       "trade_summary": "买入 512890红利低波ETF 8手；买入 511220城投债ETF 9手"
+    },
+    {
+      "saved_date": "2026-12-22 13:36:04",
+      "net_invested": 10095.99,
+      "total_assets": 10095.89,
+      "total_pnl": -0.1,
+      "total_pnl_pct": -1e-05,
+      "trade_summary": "卖出 511220城投债ETF 1手；买入 512890红利低波ETF 4手"
     }
   ],
-  "updated_at": "2026-12-22 12:16:30"
+  "updated_at": "2026-12-22 13:36:04"
 }
