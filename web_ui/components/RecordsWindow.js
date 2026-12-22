@@ -6,6 +6,7 @@ import {
   openPopconfirmById,
   pnlClass,
   renderCopyCodeHtml,
+  setButtonBusy,
 } from '../utils/format.js';
 
 export class RecordsWindow {
@@ -18,7 +19,7 @@ export class RecordsWindow {
 
   renderShell() {
     this.mount.innerHTML = `
-      <div class="win-box" id="recordsWinBox">
+      <div class="win-box" id="recordsWinBox" style="margin-top:18px; margin-bottom:0;">
         <div class="win-bar">
           <div class="win-dots">
             <span class="win-dot dot-r"></span>
@@ -35,7 +36,7 @@ export class RecordsWindow {
         <div class="win-body tab-pane-anim" id="paneCompare" style="position:relative; padding:12px 20px;">
           <div class="popconfirm pop-top-left" id="costPopBox" style="left:230px; right:auto; bottom:auto; top:12px;">
             <div class="popconfirm-title" id="costPopTitle">校准单只成本单价</div>
-            <div class="popconfirm-desc">仅调整该品种单只参考浮盈，账户总净收益仍以总资产减累计投入本金为准。</div>
+            <div class="popconfirm-desc">仅调整该品种单只参考浮盈，账户总净收益仍以总资产减累计净本金为准。</div>
             <input type="number" id="costPopInput" min="0.001" step="0.001" style="width:100%; text-align:left;">
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="cancelCostPopBtn">取消</button>
@@ -69,7 +70,7 @@ export class RecordsWindow {
               <tr>
                 <th>确认成交时间</th>
                 <th>本次仓位变动内容</th>
-                <th>累计投入总本金</th>
+                <th>累计净投入本金</th>
                 <th>当时账户总资产</th>
                 <th>累计净收益 / 亏损</th>
                 <th>累计总收益率</th>
@@ -92,7 +93,10 @@ export class RecordsWindow {
       const val = parseFloat(document.getElementById('costPopInput').value || '0');
       if (isNaN(val) || val <= 0) return;
       if (this.onConfirmCostPrice) {
+        const btn = document.getElementById('okCostPopBtn');
+        setButtonBusy(btn, true, '同步中...');
         await this.onConfirmCostPrice(this.editingCostCode, val);
+        setButtonBusy(btn, false);
       }
     });
 
@@ -152,7 +156,7 @@ export class RecordsWindow {
       let deltaStyle = 'color:var(--muted);';
       if (r.delta_shares > 0) {
         deltaText = `+${r.delta_shares}股 (+${r.delta_shares / 100}手)`;
-        deltaStyle = 'color:var(--cobalt); font-weight:900;';
+        deltaStyle = 'color:#14688D; font-weight:900;';
       } else if (r.delta_shares < 0) {
         deltaText = `${r.delta_shares}股 (${r.delta_shares / 100}手)`;
         deltaStyle = 'color:var(--coral); font-weight:900;';
@@ -167,9 +171,9 @@ export class RecordsWindow {
         : '--';
 
       const tr = document.getElementById('cmp_tr_' + r.code);
-      if (tr) tr.style.background = isHeld ? '#FFFDF6' : '';
+      if (tr) tr.style.background = isHeld ? '#F6F9FF' : '';
       document.getElementById('cmp_name_' + r.code).innerHTML = `${r.name}${heldTag}`;
-      animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => '¥' + v.toFixed(3), 380);
+      animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => '¥' + v.toFixed(3), 360);
       const dayEl = document.getElementById('cmp_day_' + r.code);
       dayEl.className = dayCls;
       dayEl.textContent = `(${fmtPct(r.day_change_pct)})`;
@@ -178,7 +182,7 @@ export class RecordsWindow {
       const pnlEl = document.getElementById('cmp_pnl_' + r.code);
       pnlEl.className = holdCls;
       if (isHeld) {
-        animateNumber(pnlEl, r.holding_pnl, v => `${fmtMoney(v, true)} (${fmtPct(r.holding_pnl_pct)})`, 380);
+        animateNumber(pnlEl, r.holding_pnl, v => `${fmtMoney(v, true)} (${fmtPct(r.holding_pnl_pct)})`, 360);
       } else {
         delete pnlEl.dataset.numVal;
         pnlEl.textContent = '--';
@@ -192,7 +196,7 @@ export class RecordsWindow {
         document.getElementById('cmp_after_' + r.code),
         r.after_shares,
         v => `${Math.round(v)} (${Math.round(v / 100)}手)`,
-        360
+        340
       );
 
       const deltaEl = document.getElementById('cmp_delta_' + r.code);

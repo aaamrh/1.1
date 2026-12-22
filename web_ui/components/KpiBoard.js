@@ -5,6 +5,7 @@ import {
   fmtPct,
   openPopconfirmById,
   pnlClass,
+  setButtonBusy,
 } from '../utils/format.js';
 
 export class KpiBoard {
@@ -20,7 +21,10 @@ export class KpiBoard {
       <div class="kpi-grid" id="kpiGridRoot">
         <div class="kpi-card">
           <div class="kpi-label">
-            <span>账户当前总资产</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="role-dot" style="width:10px; height:10px; background:var(--sky);"></span>
+              账户当前总资产
+            </span>
             <span>市值 + 现金</span>
           </div>
           <div class="kpi-value" id="kpiTotalAssets">¥0</div>
@@ -29,7 +33,10 @@ export class KpiBoard {
 
         <div class="kpi-card" id="kpiBaseCard">
           <div class="kpi-label">
-            <span>累计净投入本金</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="role-dot" style="width:10px; height:10px; background:var(--amber);"></span>
+              累计净投入本金
+            </span>
             <button type="button" class="tiny-link" id="openBasePopBtn">校准本金</button>
           </div>
           <div class="kpi-value" id="kpiNetInvested">¥0</div>
@@ -48,7 +55,10 @@ export class KpiBoard {
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span>累计净收益 / 亏损</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="role-dot" style="width:10px; height:10px; background:var(--purple);"></span>
+              累计净收益 / 亏损
+            </span>
             <span class="num" id="kpiTotalPctBadge">0.00%</span>
           </div>
           <div class="kpi-value pnl-flat" id="kpiTotalPnl">¥0</div>
@@ -57,7 +67,10 @@ export class KpiBoard {
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span>今日盘中浮动盈亏</span>
+            <span style="display:inline-flex; align-items:center; gap:6px;">
+              <span class="role-dot" style="width:10px; height:10px; background:var(--pink);"></span>
+              今日盘中浮动盈亏
+            </span>
             <span class="num" id="kpiTodayPctBadge">0.00%</span>
           </div>
           <div class="kpi-value pnl-flat" id="kpiTodayPnl">¥0</div>
@@ -74,10 +87,13 @@ export class KpiBoard {
     });
     document.getElementById('cancelBasePopBtn').addEventListener('click', () => closeAllPopconfirms());
     document.getElementById('okBasePopBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('okBasePopBtn');
       const val = parseFloat(document.getElementById('overrideInvestedInput').value || '0');
       const cleanVal = isNaN(val) ? 0 : val;
       if (this.onConfirmBaseInvested) {
+        setButtonBusy(btn, true, '同步中...');
         await this.onConfirmBaseInvested(cleanVal);
+        setButtonBusy(btn, false);
       }
     });
   }

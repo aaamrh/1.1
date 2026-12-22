@@ -5,13 +5,15 @@ import {
   openPopconfirmById,
   pnlClass,
   renderCopyCodeHtml,
+  setButtonBusy,
 } from '../utils/format.js';
 
+/* 图三同款黑边糖果圆点色盘 */
 const ROLE_COLORS = {
-  '512890': '#F5C242',
-  '159915': '#2546F0',
-  '518880': '#F04E37',
-  '511220': '#27C97F',
+  '512890': '#F4BE37',
+  '159915': '#38B6E8',
+  '518880': '#F272A8',
+  '511220': '#24A876',
 };
 
 export class HoldingsLedger {
@@ -21,13 +23,13 @@ export class HoldingsLedger {
     this.onConfirmManualSave = onConfirmManualSave;
     this.specs = [];
     this.quotes = {};
-    this.flowDirection = 'in'; // 'in' 转入本金 | 'out' 取款转出
+    this.flowDirection = 'in';
     this.renderShell();
   }
 
   renderShell() {
     this.mount.innerHTML = `
-      <div class="win-box" id="ledgerWinBox">
+      <div class="win-box" id="ledgerWinBox" style="margin-bottom:0;">
         <div class="win-bar">
           <div class="win-dots">
             <span class="win-dot dot-r"></span>
@@ -38,7 +40,7 @@ export class HoldingsLedger {
           <span class="win-spacer"></span>
         </div>
         <div class="win-body">
-          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“资金转入/取款”填入投入金额即可。</div>
+          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“新增转入金额”填入投入本金即可。</div>
           <div id="holdingsInputs"></div>
 
           <div class="cash-grid">
@@ -47,9 +49,9 @@ export class HoldingsLedger {
                 <label for="cashInput">账上当前可用现金（元）</label>
               </div>
               <input type="number" id="cashInput" min="0" step="10" value="0">
-              <div class="cash-field-note">收到ETF现金分红后直接更新此处，试算时自动再投入</div>
+              <div class="cash-field-note">收到ETF现金分红直接改此处，试算自动再投入</div>
             </div>
-            <div class="cash-field" id="flowCashField" style="background:var(--cobalt-soft);">
+            <div class="cash-field" id="flowCashField" style="background:var(--sky-soft);">
               <div class="cash-field-head">
                 <label for="addedCapInput" id="flowFieldLabel">新增转入金额</label>
                 <div class="flow-toggle" id="flowToggleGroup">
@@ -62,7 +64,7 @@ export class HoldingsLedger {
             </div>
           </div>
 
-          <button type="button" class="btn btn-cobalt" id="planBtn">生成操作单（仅试算 · 未确认前不记录）</button>
+          <button type="button" class="btn btn-primary-calc" id="planBtn">生成操作单（仅试算 · 未确认前不记录）</button>
 
           <div class="manual-sync-bar">
             <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真操作完在右侧点确认</span>
@@ -89,8 +91,12 @@ export class HoldingsLedger {
 
     document.getElementById('cashInput').addEventListener('input', () => this.onFormEdited());
     document.getElementById('addedCapInput').addEventListener('input', () => this.onFormEdited());
-    document.getElementById('planBtn').addEventListener('click', () => {
-      if (this.onComputePlan) this.onComputePlan(true);
+    document.getElementById('planBtn').addEventListener('click', async () => {
+      if (!this.onComputePlan) return;
+      const btn = document.getElementById('planBtn');
+      setButtonBusy(btn, true, '正在核算操作单...');
+      await this.onComputePlan(true);
+      setButtonBusy(btn, false);
     });
 
     document.getElementById('manualSavePopBox').addEventListener('click', ev => ev.stopPropagation());
@@ -101,16 +107,18 @@ export class HoldingsLedger {
         .filter(sp => curr.holdings[sp.code] > 0)
         .map(sp => `${sp.code} ${curr.holdings[sp.code]}股`);
       const desc = heldParts.length > 0
-        ? `即将保存：${heldParts.join('、')}，剩余现金 ¥${(curr.available_cash + curr.added_capital).toFixed(2)}。`
-        : `即将保存为空仓状态，剩余现金 ¥${(curr.available_cash + curr.added_capital).toFixed(2)}。`;
+        ? `即将保存：${heldParts.join('、')}，剩余现金 ¥${Math.max(0, curr.available_cash + curr.added_capital).toFixed(2)}。`
+        : `即将保存为空仓状态，剩余现金 ¥${Math.max(0, curr.available_cash + curr.added_capital).toFixed(2)}。`;
       document.getElementById('manualSaveSummary').textContent = desc;
       openPopconfirmById('manualSavePopBox');
     });
     document.getElementById('cancelManualSyncBtn').addEventListener('click', () => closeAllPopconfirms());
     document.getElementById('confirmManualSyncBtn').addEventListener('click', async () => {
-      if (this.onConfirmManualSave) {
-        await this.onConfirmManualSave();
-      }
+      if (!this.onConfirmManualSave) return;
+      const btn = document.getElementById('confirmManualSyncBtn');
+      setButtonBusy(btn, true, '同步中...');
+      await this.onConfirmManualSave();
+      setButtonBusy(btn, false);
     });
   }
 
@@ -124,7 +132,7 @@ export class HoldingsLedger {
     const field = document.getElementById('flowCashField');
     const lbl = document.getElementById('flowFieldLabel');
     const note = document.getElementById('flowFieldNote');
-    field.style.background = isOut ? 'var(--amber-soft)' : 'var(--cobalt-soft)';
+    field.style.background = isOut ? 'var(--amber-soft)' : 'var(--sky-soft)';
     lbl.textContent = isOut ? '计划取款金额' : '新增转入金额';
     note.textContent = isOut
       ? '拟从证券账户取回银行卡的金额，现金不够时自动算减仓'
@@ -206,7 +214,7 @@ export class HoldingsLedger {
       const badgeEl = document.getElementById('badge_' + sp.code);
       if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
 
-      animateNumber(document.getElementById('price_' + sp.code), p, v => '¥' + v.toFixed(3), 380);
+      animateNumber(document.getElementById('price_' + sp.code), p, v => '¥' + v.toFixed(3), 360);
       const chgEl = document.getElementById('chg_' + sp.code);
       if (chgEl) {
         chgEl.className = pnlClass(chg);
@@ -215,7 +223,7 @@ export class HoldingsLedger {
 
       const lotsEl = document.getElementById('lots_' + sp.code);
       if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 340);
+      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 320);
 
       const inputEl = document.getElementById('sh_' + sp.code);
       if (inputEl && document.activeElement !== inputEl) {
@@ -246,7 +254,7 @@ export class HoldingsLedger {
       if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
       const lotsEl = document.getElementById('lots_' + sp.code);
       if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
-      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 260);
+      animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 240);
     });
   }
 

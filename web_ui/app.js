@@ -4,7 +4,7 @@ import { ProfitChart } from './components/ProfitChart.js';
 import { HoldingsLedger } from './components/HoldingsLedger.js';
 import { OrderPanel } from './components/OrderPanel.js';
 import { RecordsWindow } from './components/RecordsWindow.js';
-import { closeAllPopconfirms, initCopyCodeDelegation, waitMs } from './utils/format.js';
+import { closeAllPopconfirms, initCopyCodeDelegation } from './utils/format.js';
 
 class StrategyDashboardApp {
   constructor() {
@@ -30,7 +30,7 @@ class StrategyDashboardApp {
 
     this.ledger = new HoldingsLedger({
       mount: document.getElementById('ledgerMount'),
-      onComputePlan: showLoader => this.computePlan(showLoader),
+      onComputePlan: animate => this.computePlan(animate),
       onConfirmManualSave: () => this.saveManualInputs(),
     });
 
@@ -66,7 +66,7 @@ class StrategyDashboardApp {
   }
 
   async init() {
-    const [res] = await Promise.all([fetch('/api/state'), waitMs(320)]);
+    const res = await fetch('/api/state');
     const data = await res.json();
     this.specs = data.specs;
     this.quotes = data.quotes;
@@ -88,98 +88,78 @@ class StrategyDashboardApp {
     this.hud.startPolling();
   }
 
-  async computePlan(showLoader = true) {
-    if (showLoader && this.hud.isBusy) return;
+  async computePlan(animateSteps = true) {
     const payload = this.ledger.collectInputs();
-    if (showLoader) this.hud.setLoading(true, '正在核算本月操作单...');
-    const tasks = [
-      fetch('/api/plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
-    ];
-    if (showLoader) tasks.push(waitMs(420));
-    const [res] = await Promise.all(tasks);
+    const res = await fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
     const data = await res.json();
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
     this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
-    this.applyOrderView(data.order, data.account_curve, true);
-    if (showLoader) this.hud.setLoading(false);
+    this.applyOrderView(data.order, data.account_curve, animateSteps);
   }
 
   async refreshQuotes(silent = false) {
-    if (this.hud.isBusy) return;
+    if (this.hud.isRefreshing) return;
     this.hud.resetCountdown();
+    this.hud.setRefreshBusy(true);
     const payload = this.ledger.collectInputs();
-    this.hud.setLoading(true, '正在拉取盘口最新报价...');
-    const [res] = await Promise.all([
-      fetch('/api/quotes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }),
-      waitMs(460),
-    ]);
+    const res = await fetch('/api/quotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
     const data = await res.json();
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
     this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
     this.applyOrderView(data.order, data.account_curve, false);
-    this.hud.setLoading(false, '', !silent);
+    this.hud.setRefreshBusy(false);
     if (!silent) this.hud.showToast('已刷新盘口最新价格与盈亏');
   }
 
   async saveBaseInvested(cleanVal) {
     const curr = this.ledger.collectInputs();
-    this.hud.setLoading(true, '正在同步累计本金...');
-    const [res] = await Promise.all([
-      fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          holdings: curr.holdings,
-          available_cash: curr.available_cash,
-          net_invested_capital: cleanVal,
-          record_snapshot: false,
-          push_git: true,
-        }),
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: curr.available_cash,
+        net_invested_capital: cleanVal,
+        record_snapshot: false,
+        push_git: true,
       }),
-      waitMs(420),
-    ]);
+    });
     const respData = await res.json();
     this.portfolio = respData.portfolio;
     if (respData.benchmark_curve) this.benchmarkCurve = respData.benchmark_curve;
     this.ledger.setCashInputs(this.portfolio.available_cash, 0);
     closeAllPopconfirms();
-    this.hud.setLoading(false, '', true);
-    this.hud.showToast(respData.git_sync ? respData.git_sync.message : '累计投入总本金已校准');
+    this.hud.showToast(respData.git_sync ? respData.git_sync.message : '累计净投入本金已校准');
     await this.computePlan(false);
   }
 
   async saveCostPrice(code, val) {
     const curr = this.ledger.collectInputs();
     const overrides = { [code]: val };
-    this.hud.setLoading(true, '正在同步成本单价...');
-    const [res] = await Promise.all([
-      fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          holdings: curr.holdings,
-          available_cash: curr.available_cash,
-          cost_prices_override: overrides,
-          record_snapshot: false,
-          push_git: true,
-        }),
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: curr.available_cash,
+        cost_prices_override: overrides,
+        record_snapshot: false,
+        push_git: true,
       }),
-      waitMs(420),
-    ]);
+    });
     const respData = await res.json();
     this.portfolio = respData.portfolio;
     closeAllPopconfirms();
-    this.hud.setLoading(false, '', true);
     this.hud.showToast(respData.git_sync ? respData.git_sync.message : '成本单价已更新');
     await this.computePlan(false);
   }
@@ -191,49 +171,40 @@ class StrategyDashboardApp {
     const baseInv = hasHistoryBase
       ? this.portfolio.net_invested_capital + curr.added_capital
       : null;
-    closeAllPopconfirms();
-    this.hud.setLoading(true, '正在保存并推送到 GitHub...');
-    const [res] = await Promise.all([
-      fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          holdings: curr.holdings,
-          available_cash: effCash,
-          net_invested_capital: baseInv,
-          record_snapshot: false,
-          push_git: true,
-        }),
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: effCash,
+        net_invested_capital: baseInv,
+        record_snapshot: false,
+        push_git: true,
       }),
-      waitMs(460),
-    ]);
+    });
     const respData = await res.json();
     this.portfolio = respData.portfolio;
     if (respData.benchmark_curve) this.benchmarkCurve = respData.benchmark_curve;
+    closeAllPopconfirms();
     this.ledger.setCashInputs(this.portfolio.available_cash, 0);
     const syncNote = respData.git_sync ? respData.git_sync.message : '本地已保存';
     this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
-    this.hud.setLoading(false, '', true);
     this.hud.showToast(syncNote);
     await this.computePlan(false);
   }
 
   async saveProjectedOrder({ holdings, available_cash, net_invested_capital, push_git }) {
-    this.hud.setLoading(true, push_git ? '正在保存新仓位并推送 GitHub...' : '正在保存新仓位...');
-    const [res] = await Promise.all([
-      fetch('/api/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          holdings,
-          available_cash,
-          net_invested_capital,
-          record_snapshot: true,
-          push_git,
-        }),
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings,
+        available_cash,
+        net_invested_capital,
+        record_snapshot: true,
+        push_git,
       }),
-      waitMs(460),
-    ]);
+    });
     const respData = await res.json();
     this.portfolio = respData.portfolio;
     if (respData.benchmark_curve) this.benchmarkCurve = respData.benchmark_curve;
@@ -242,7 +213,6 @@ class StrategyDashboardApp {
     const syncNote = respData.git_sync ? respData.git_sync.message : '已归档最新持仓';
     this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
     this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes);
-    this.hud.setLoading(false, '', true);
     this.hud.showToast(syncNote);
     await this.computePlan(false);
   }

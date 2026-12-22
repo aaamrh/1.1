@@ -320,6 +320,13 @@ class TestV10Strategy(unittest.TestCase):
             bench = build_benchmark_12y_curve(self.bt, base_capital=10000.0)
             self.assertTrue(bench["has_data"])
             self.assertGreater(bench["points"][-1]["total_assets"], 25000.0)
+            for period_key in ("daily", "monthly", "yearly"):
+                self.assertIn(period_key, curve_topup["series"])
+                self.assertGreaterEqual(len(curve_topup["series"][period_key]), 2)
+                for pt in curve_topup["series"][period_key]:
+                    self.assertNotIn(":", pt["short_label"])
+                self.assertIn(period_key, bench["series"])
+                self.assertGreater(len(bench["series"][period_key]), 10)
 
     def test_dividend_reinvest_and_withdrawal_accounting(self) -> None:
         specs = list_all_specs(V1_0_CONFIG)

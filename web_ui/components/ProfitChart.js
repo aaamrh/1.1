@@ -1,51 +1,76 @@
-import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
+import { fmtExactMoney, fmtMoney, fmtPct, pnlClass } from '../utils/format.js';
+
+const COLOR_ABOVE = '#ED4B3E'; // 高于投入本金：暖朱砂红
+const COLOR_BELOW = '#24A876'; // 低于投入本金：松石翠绿
 
 export class ProfitChart {
   constructor({ mount }) {
     this.mount = mount;
+    this.periodMode = 'daily';   // 'daily' | 'monthly' | 'yearly'
     this.sourceMode = 'account'; // 'account' | 'benchmark12y'
     this.metricMode = 'amount';  // 'amount' | 'pct'
     this.accountCurve = null;
     this.benchmarkCurve = null;
     this.coords = [];
+    this.svgW = 600;
+    this.svgH = 196;
     this.renderShell();
   }
 
   renderShell() {
     this.mount.innerHTML = `
-      <div class="win-box" id="profitChartWin">
+      <div class="win-box" id="profitChartWin" style="margin-bottom:0;">
         <div class="win-bar">
-          <div class="win-dots">
-            <span class="win-dot dot-r"></span>
-            <span class="win-dot dot-y"></span>
-            <span class="win-dot dot-g"></span>
+          <div style="display:flex; align-items:center; gap:9px;">
+            <div class="win-dots">
+              <span class="win-dot dot-r"></span>
+              <span class="win-dot dot-y"></span>
+              <span class="win-dot dot-g"></span>
+            </div>
+            <span class="win-title">收益走势曲线</span>
           </div>
-          <span class="win-title">账户真实净收益走势曲线</span>
           <div class="chart-toolbar">
+            <div class="seg-group" id="chartPeriodGroup">
+              <button type="button" class="seg-btn active" data-period="daily">日</button>
+              <button type="button" class="seg-btn" data-period="monthly">月</button>
+              <button type="button" class="seg-btn" data-period="yearly">年</button>
+            </div>
             <div class="seg-group" id="chartSourceGroup">
-              <button type="button" class="seg-btn active" data-src="account">我的账户收益</button>
-              <button type="button" class="seg-btn" data-src="benchmark12y">策略近12年复利基准</button>
+              <button type="button" class="seg-btn active" data-src="account">我的账户</button>
+              <button type="button" class="seg-btn" data-src="benchmark12y">12年基准</button>
             </div>
             <div class="seg-group" id="chartMetricGroup">
-              <button type="button" class="seg-btn active" data-metric="amount">净收益额 (元)</button>
-              <button type="button" class="seg-btn" data-metric="pct">累计收益率 (%)</button>
+              <button type="button" class="seg-btn active" data-metric="amount">金额</button>
+              <button type="button" class="seg-btn" data-metric="pct">比例</button>
             </div>
           </div>
         </div>
-        <div class="win-body" style="padding:14px 20px 16px;">
+        <div class="win-body" style="padding:12px 16px 14px;">
           <div class="chart-summary-row">
-            <div class="chart-formula-hint" id="chartExplainText">
-              核算口径：每日净收益 = 当日总资产(各ETF市值 + 剩余现金) − 累计投入总本金（手续费已反映在剩余现金中，修改单只成本价或新充本金均不会扭曲总收益）
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_ABOVE};"></span>高于本金</span>
+              <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_BELOW};"></span>低于本金</span>
+              <span id="chartBaseCapTag">本金线 --</span>
             </div>
             <div class="chart-headline-metric" id="chartLatestHeadline">--</div>
           </div>
           <div class="chart-stage" id="chartStage">
-            <svg id="profitSvg" viewBox="0 0 1060 220" preserveAspectRatio="none"></svg>
+            <svg id="profitSvg" viewBox="0 0 600 196" preserveAspectRatio="none"></svg>
             <div class="chart-tooltip" id="chartTooltip"></div>
           </div>
         </div>
       </div>
     `;
+
+    document.getElementById('chartPeriodGroup').addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-period]');
+      if (!btn) return;
+      this.periodMode = btn.getAttribute('data-period');
+      document.querySelectorAll('#chartPeriodGroup .seg-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      this.draw();
+    });
 
     document.getElementById('chartSourceGroup').addEventListener('click', ev => {
       const btn = ev.target.closest('[data-src]');
@@ -81,32 +106,26 @@ export class ProfitChart {
   }
 
   getActivePoints() {
-    if (this.sourceMode === 'benchmark12y') {
-      return (this.benchmarkCurve && this.benchmarkCurve.points) ? this.benchmarkCurve.points : [];
+    const srcObj = this.sourceMode === 'benchmark12y' ? this.benchmarkCurve : this.accountCurve;
+    if (!srcObj) return [];
+    if (srcObj.series && srcObj.series[this.periodMode]) {
+      return srcObj.series[this.periodMode];
     }
-    return (this.accountCurve && this.accountCurve.points) ? this.accountCurve.points : [];
+    return srcObj.points || [];
   }
 
   draw() {
     const svg = document.getElementById('profitSvg');
-    const explain = document.getElementById('chartExplainText');
+    const baseTag = document.getElementById('chartBaseCapTag');
     const headline = document.getElementById('chartLatestHeadline');
     const pts = this.getActivePoints();
 
-    if (this.sourceMode === 'account') {
-      explain.textContent =
-        '核算口径：每日净收益 = 当日总资产(各ETF市值 + 剩余现金) − 累计投入总本金（手续费已自动扣减在现金内，改成本单价或加仓本金不失真）';
-    } else {
-      const baseCap = (this.benchmarkCurve && this.benchmarkCurve.base_capital) || 10000;
-      explain.textContent =
-        `策略历史基准：按当前本金规模 ¥${Math.round(baseCap).toLocaleString()} 自 2015-01 起模拟 v1.0 策略月度复利轨迹（已扣除双边交易成本）`;
-    }
-
     if (!pts || pts.length === 0) {
-      headline.textContent = '尚无持仓数据';
+      baseTag.textContent = '本金线 --';
+      headline.textContent = '尚无日度记录';
       svg.innerHTML = `
-        <text x="530" y="112" text-anchor="middle" fill="#5C5852" font-size="14" font-weight="800">
-          填入投入本金并确认首次建仓后，此处自动生成每日真实收益走势曲线（也可点击右上角查看策略近12年复利基准）
+        <text x="300" y="102" text-anchor="middle" fill="#5C5852" font-size="13" font-weight="800">
+          确认建仓后自动按【日 / 月 / 年】生成本金分界红绿收益曲线
         </text>
       `;
       this.coords = [];
@@ -115,19 +134,20 @@ export class ProfitChart {
 
     const lastPt = pts[pts.length - 1];
     const isAmt = this.metricMode === 'amount';
-    const lastVal = isAmt ? lastPt.pnl : lastPt.pnl_pct;
+    baseTag.textContent = `投入本金 ${fmtMoney(lastPt.net_invested)}`;
+
     const cls = pnlClass(lastPt.pnl);
     headline.className = 'chart-headline-metric ' + cls;
     headline.textContent = isAmt
-      ? `最新累计净收益：${fmtExactMoney(lastPt.pnl, true)} (${fmtPct(lastPt.pnl_pct, true)})`
-      : `最新资金加权收益率：${fmtPct(lastPt.pnl_pct, true)} (${fmtExactMoney(lastPt.pnl, true)})`;
+      ? `${fmtExactMoney(lastPt.pnl, true)} (${fmtPct(lastPt.pnl_pct, true)})`
+      : `${fmtPct(lastPt.pnl_pct, true)} (${fmtExactMoney(lastPt.pnl, true)})`;
 
-    const W = 1060;
-    const H = 220;
-    const padL = 72;
-    const padR = 24;
-    const padT = 18;
-    const padB = 30;
+    const W = this.svgW;
+    const H = this.svgH;
+    const padL = 62;
+    const padR = 16;
+    const padT = 14;
+    const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -139,23 +159,18 @@ export class ProfitChart {
       minV -= isAmt ? 10 : 1;
     } else {
       const span = maxV - minV;
-      maxV += span * 0.12;
-      minV -= span * 0.10;
+      maxV += span * 0.16;
+      minV -= span * 0.16;
     }
 
     const xOf = i => (pts.length === 1 ? padL + plotW / 2 : padL + (i / (pts.length - 1)) * plotW);
     const yOf = v => padT + ((maxV - v) / (maxV - minV)) * plotH;
-    const zeroY = yOf(0);
+    const zeroY = Math.min(padT + plotH, Math.max(padT, yOf(0)));
 
     this.coords = pts.map((p, i) => {
       const v = isAmt ? p.pnl : p.pnl_pct * 100;
       return { x: xOf(i), y: yOf(v), raw: p, val: v };
     });
-
-    const strokeColor = lastVal >= -0.00001
-      ? (this.sourceMode === 'benchmark12y' ? '#2546F0' : '#F04E37')
-      : '#1E9E63';
-    const gradId = 'profitAreaGrad';
 
     let gridHtml = '';
     const ticks = 4;
@@ -163,22 +178,21 @@ export class ProfitChart {
       const tv = minV + ((maxV - minV) * (ticks - k)) / ticks;
       const ty = yOf(tv);
       const label = isAmt
-        ? (Math.abs(tv) >= 100 ? `¥${Math.round(tv).toLocaleString()}` : `¥${tv.toFixed(1)}`)
-        : `${tv.toFixed(2)}%`;
+        ? (Math.abs(tv) >= 100 ? `${tv >= 0 ? '+' : ''}¥${Math.round(tv).toLocaleString()}` : `${tv > 0.04 ? '+' : ''}¥${tv.toFixed(1)}`)
+        : `${tv > 0.004 ? '+' : ''}${tv.toFixed(2)}%`;
       gridHtml += `
         <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#EAE4DA" stroke-width="1"/>
-        <text x="${padL - 8}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#5C5852" font-size="11" font-weight="700">${label}</text>
+        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#5C5852" font-size="10.5" font-weight="700">${label}</text>
       `;
     }
 
-    if (minV < 0 && maxV > 0) {
-      gridHtml += `
-        <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="4 4" opacity="0.55"/>
-      `;
-    }
+    // 投入本金水平分界线（高于此线为红色盈利区，低于此线为绿色亏损区）
+    gridHtml += `
+      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.65"/>
+    `;
 
     let xLabelsHtml = '';
-    const maxLabels = 7;
+    const maxLabels = 5;
     const step = Math.max(1, Math.ceil((pts.length - 1) / (maxLabels - 1)));
     const chosenIdx = new Set();
     for (let i = 0; i < pts.length; i += step) chosenIdx.add(i);
@@ -187,48 +201,65 @@ export class ProfitChart {
     Array.from(chosenIdx).sort((a, b) => a - b).forEach((idx, pos, arr) => {
       if (pos > 0 && idx === pts.length - 1) {
         const prevIdx = arr[pos - 1];
-        if (Math.abs(xOf(idx) - xOf(prevIdx)) < 58 && arr.length > 2) {
+        if (Math.abs(xOf(idx) - xOf(prevIdx)) < 54 && arr.length > 2) {
           return;
         }
       }
       const cx = xOf(idx);
       const anchor = idx === 0 ? 'start' : (idx === pts.length - 1 ? 'end' : 'middle');
       xLabelsHtml += `
-        <text x="${cx.toFixed(1)}" y="${H - 7}" text-anchor="${anchor}" fill="#5C5852" font-size="11" font-weight="700">${pts[idx].short_label}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#5C5852" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
       `;
     });
 
     const linePts = this.coords.map(c => `${c.x.toFixed(2)},${c.y.toFixed(2)}`).join(' ');
     const firstC = this.coords[0];
     const lastC = this.coords[this.coords.length - 1];
-    const baseLineY = Math.min(padT + plotH, Math.max(padT, zeroY));
-    const areaPath = `M ${firstC.x.toFixed(2)} ${baseLineY.toFixed(2)} L ` +
+    const areaPath = `M ${firstC.x.toFixed(2)} ${zeroY.toFixed(2)} L ` +
       this.coords.map(c => `${c.x.toFixed(2)} ${c.y.toFixed(2)}`).join(' L ') +
-      ` L ${lastC.x.toFixed(2)} ${baseLineY.toFixed(2)} Z`;
+      ` L ${lastC.x.toFixed(2)} ${zeroY.toFixed(2)} Z`;
 
     let dotsHtml = '';
-    if (this.coords.length <= 24) {
+    if (this.coords.length <= 18) {
       this.coords.forEach(c => {
-        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.6" fill="#FFFFFF" stroke="${strokeColor}" stroke-width="2.2"/>`;
+        const dotColor = c.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
+        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.6" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.2"/>`;
       });
     } else {
-      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4.2" fill="${strokeColor}" stroke="#1A1A1A" stroke-width="1.6"/>`;
+      const endColor = lastC.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
+      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4.2" fill="${endColor}" stroke="#1A1A1A" stroke-width="1.5"/>`;
     }
 
     svg.innerHTML = `
       <defs>
-        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.24"/>
-          <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02"/>
+        <clipPath id="clipAboveBase">
+          <rect x="0" y="0" width="${W}" height="${zeroY.toFixed(2)}"/>
+        </clipPath>
+        <clipPath id="clipBelowBase">
+          <rect x="0" y="${zeroY.toFixed(2)}" width="${W}" height="${(H - zeroY).toFixed(2)}"/>
+        </clipPath>
+        <linearGradient id="gradAboveRed" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${COLOR_ABOVE}" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="${COLOR_ABOVE}" stop-opacity="0.03"/>
+        </linearGradient>
+        <linearGradient id="gradBelowGreen" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${COLOR_BELOW}" stop-opacity="0.04"/>
+          <stop offset="100%" stop-color="${COLOR_BELOW}" stop-opacity="0.28"/>
         </linearGradient>
       </defs>
       ${gridHtml}
       ${xLabelsHtml}
-      <path d="${areaPath}" fill="url(#${gradId})"/>
-      <polyline points="${linePts}" fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <g clip-path="url(#clipAboveBase)">
+        <path d="${areaPath}" fill="url(#gradAboveRed)"/>
+        <polyline points="${linePts}" fill="none" stroke="${COLOR_ABOVE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g clip-path="url(#clipBelowBase)">
+        <path d="${areaPath}" fill="url(#gradBelowGreen)"/>
+        <polyline points="${linePts}" fill="none" stroke="${COLOR_BELOW}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
       ${dotsHtml}
-      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.4" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle id="chartHoverDot" cx="0" cy="0" r="5.5" fill="${strokeColor}" stroke="#1A1A1A" stroke-width="2" visibility="hidden"/>
+      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="3 3" visibility="hidden"/>
+      <circle id="chartHoverDot" cx="0" cy="0" r="5.2" fill="${COLOR_ABOVE}" stroke="#1A1A1A" stroke-width="1.8" visibility="hidden"/>
     `;
   }
 
@@ -236,7 +267,7 @@ export class ProfitChart {
     if (!this.coords || this.coords.length === 0) return;
     const stage = document.getElementById('chartStage');
     const rect = stage.getBoundingClientRect();
-    const relX = ((ev.clientX - rect.left) / rect.width) * 1060;
+    const relX = ((ev.clientX - rect.left) / rect.width) * this.svgW;
 
     let nearest = this.coords[0];
     let bestDist = Math.abs(relX - nearest.x);
@@ -248,6 +279,8 @@ export class ProfitChart {
       }
     }
 
+    const p = nearest.raw;
+    const dotFill = p.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
     const hLine = document.getElementById('chartHoverLine');
     const hDot = document.getElementById('chartHoverDot');
     if (hLine && hDot) {
@@ -256,26 +289,25 @@ export class ProfitChart {
       hLine.setAttribute('visibility', 'visible');
       hDot.setAttribute('cx', nearest.x.toFixed(1));
       hDot.setAttribute('cy', nearest.y.toFixed(1));
+      hDot.setAttribute('fill', dotFill);
       hDot.setAttribute('visibility', 'visible');
     }
 
-    const p = nearest.raw;
     const cls = pnlClass(p.pnl);
     const tt = document.getElementById('chartTooltip');
     tt.innerHTML = `
-      <div class="chart-tt-date">${p.date} · ${p.note}</div>
+      <div class="chart-tt-date">${p.date}</div>
       <div class="chart-tt-row"><span>账户总资产</span><strong>${fmtExactMoney(p.total_assets)}</strong></div>
-      <div class="chart-tt-row"><span>累计投入本金</span><span>${fmtExactMoney(p.net_invested)}</span></div>
-      <div class="chart-tt-row"><span>累计净收益</span><strong class="${cls}">${fmtExactMoney(p.pnl, true)}</strong></div>
-      <div class="chart-tt-row"><span>累计收益率</span><strong class="${cls}">${fmtPct(p.pnl_pct, true)}</strong></div>
+      <div class="chart-tt-row"><span>投入净本金</span><span>${fmtExactMoney(p.net_invested)}</span></div>
+      <div class="chart-tt-row"><span>较本金盈亏</span><strong class="${cls}">${fmtExactMoney(p.pnl, true)} (${fmtPct(p.pnl_pct, true)})</strong></div>
     `;
     tt.classList.add('show');
 
-    const pxX = (nearest.x / 1060) * rect.width;
-    const ttWidth = tt.offsetWidth || 220;
-    const leftPos = pxX + ttWidth + 28 > rect.width
-      ? Math.max(8, pxX - ttWidth - 14)
-      : Math.max(8, pxX + 14);
+    const pxX = (nearest.x / this.svgW) * rect.width;
+    const ttWidth = tt.offsetWidth || 215;
+    const leftPos = pxX + ttWidth + 24 > rect.width
+      ? Math.max(6, pxX - ttWidth - 12)
+      : Math.max(6, pxX + 12);
     tt.style.left = `${leftPos}px`;
   }
 

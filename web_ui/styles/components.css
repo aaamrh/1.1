@@ -42,20 +42,14 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #27C93F;
+  background: var(--mint);
   border: 1.5px solid var(--ink);
   flex-shrink: 0;
-  transition-property: transform, background-color;
-  transition-duration: 180ms;
+  transition: background-color 180ms ease;
 }
 
 .live-dot.closed {
   background: #9E9689;
-}
-
-body.is-busy .live-dot {
-  background: var(--amber);
-  transform: scale(1.2);
 }
 
 .hud-divider {
@@ -74,23 +68,18 @@ body.is-busy .live-dot {
   border-radius: 999px;
   border: 1.5px solid var(--ink);
   background: var(--mint-soft);
-  color: #096B3E;
+  color: #13734E;
   font-family: inherit;
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  transition-property: background-color, color, transform;
-  transition-duration: 140ms;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .hud-auto-chip.paused,
 .hud-auto-chip.closed {
   background: #EFECE6;
   color: var(--muted);
-}
-
-.hud-auto-chip:active {
-  transform: scale(0.94);
 }
 
 .hud-refresh-btn {
@@ -102,20 +91,19 @@ body.is-busy .live-dot {
   padding: 0;
   border-radius: 50%;
   border: 1.5px solid var(--ink);
-  background: var(--cobalt);
-  color: #FFFFFF;
+  background: var(--sky);
+  color: var(--ink);
   outline: none;
-  transition-property: transform, background-color;
-  transition-duration: 140ms;
+  transition: background-color 140ms ease, opacity 140ms ease;
 }
 
-.hud-refresh-btn:hover {
-  background: var(--cobalt-hover);
-  transform: rotate(35deg);
+.hud-refresh-btn:hover:not(:disabled) {
+  background: var(--sky-hover);
 }
 
-.hud-refresh-btn:active {
-  transform: scale(0.92);
+.hud-refresh-btn:disabled {
+  opacity: 0.78;
+  cursor: not-allowed;
 }
 
 .hud-refresh-btn svg {
@@ -123,11 +111,11 @@ body.is-busy .live-dot {
   height: 14px;
 }
 
-body.is-busy .hud-refresh-btn svg {
-  animation: spin360 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+.hud-refresh-btn.is-loading svg {
+  animation: spin360 0.65s linear infinite;
 }
 
-/* 单一反馈浮层：Uiverse 弹跳方块加载态与完成提示态共用同一节点 */
+/* 轻巧单行完成提示 Toast（参考图二天青蓝配色，不再弹多余加载框） */
 .notice-pop {
   position: fixed;
   top: 64px;
@@ -135,20 +123,20 @@ body.is-busy .hud-refresh-btn svg {
   z-index: 100;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  min-height: 44px;
-  background: var(--paper);
-  color: var(--ink);
+  gap: 9px;
+  min-height: 40px;
+  background: var(--ink);
+  color: #FFFFFF;
   border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 9px 16px 10px 14px;
-  box-shadow: 4px 4px 0px var(--ink);
+  border-radius: 11px;
+  padding: 8px 15px 8px 12px;
+  box-shadow: 3px 3px 0px var(--sky);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-8px) scale(0.95);
-  transition-property: opacity, transform, visibility, background-color, color, box-shadow;
-  transition-duration: 180ms;
+  transform: translateY(-6px) scale(0.96);
+  transition-property: opacity, transform, visibility;
+  transition-duration: 170ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -158,66 +146,17 @@ body.is-busy .hud-refresh-btn svg {
   transform: translateY(0) scale(1);
 }
 
-.notice-pop.is-toast {
-  background: var(--ink);
-  color: #FFFFFF;
-  box-shadow: 4px 4px 0px var(--cobalt);
-  padding: 9px 16px 9px 13px;
-}
-
-.uiv-cube {
-  width: 18px;
-  height: 18px;
-  position: relative;
-  margin-bottom: 4px;
-  flex-shrink: 0;
-}
-
-.notice-pop.is-toast .uiv-cube {
-  display: none;
-}
-
 .notice-done-dot {
-  display: none;
+  display: inline-flex;
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #27C93F;
+  background: var(--sky);
   border: 1.5px solid #FFFFFF;
   color: var(--ink);
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.notice-pop.is-toast .notice-done-dot {
-  display: inline-flex;
-}
-
-.uiv-cube::before {
-  content: "";
-  width: 18px;
-  height: 4px;
-  background: rgba(26, 26, 26, 0.24);
-  position: absolute;
-  top: 23px;
-  left: 0;
-  border-radius: 50%;
-  animation: uivShadow 0.5s linear infinite;
-}
-
-.uiv-cube::after {
-  content: "";
-  width: 100%;
-  height: 100%;
-  background: var(--cobalt);
-  border: 1.5px solid var(--ink);
-  box-sizing: border-box;
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 3px;
-  animation: uivJump 0.5s linear infinite;
 }
 
 .uiv-text {
@@ -227,7 +166,26 @@ body.is-busy .hud-refresh-btn svg {
   white-space: nowrap;
 }
 
-/* 首屏遮罩 */
+/* 按钮内联旋转小圆环（单按钮就地 Loading 禁用） */
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2.2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin360 0.65s linear infinite;
+  vertical-align: -2px;
+  margin-right: 7px;
+}
+
+.btn-secondary .btn-spinner,
+.btn-mini-cancel .btn-spinner {
+  border-color: rgba(26, 26, 26, 0.22);
+  border-top-color: var(--ink);
+}
+
+/* 首屏初始化遮罩 */
 .boot-overlay {
   position: fixed;
   inset: 0;
@@ -240,7 +198,7 @@ body.is-busy .hud-refresh-btn svg {
   background: rgba(245, 239, 230, 0.92);
   backdrop-filter: blur(6px);
   transition-property: opacity, visibility;
-  transition-duration: 240ms;
+  transition-duration: 220ms;
   transition-timing-function: ease-out;
 }
 
@@ -251,18 +209,18 @@ body.is-busy .hud-refresh-btn svg {
 }
 
 .uiv-cube-lg {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   position: relative;
 }
 
 .uiv-cube-lg::before {
   content: "";
-  width: 44px;
+  width: 40px;
   height: 6px;
-  background: rgba(26, 26, 26, 0.22);
+  background: rgba(26, 26, 26, 0.20);
   position: absolute;
-  top: 56px;
+  top: 52px;
   left: 0;
   border-radius: 50%;
   animation: uivShadow 0.5s linear infinite;
@@ -272,7 +230,7 @@ body.is-busy .hud-refresh-btn svg {
   content: "";
   width: 100%;
   height: 100%;
-  background: var(--cobalt);
+  background: var(--sky);
   border: 2px solid var(--ink);
   box-sizing: border-box;
   position: absolute;
@@ -282,19 +240,11 @@ body.is-busy .hud-refresh-btn svg {
   animation: uivJumpLg 0.5s linear infinite;
 }
 
-@keyframes uivJump {
-  15% { border-bottom-right-radius: 3px; }
-  25% { transform: translateY(4px) rotate(22.5deg); }
-  50% { transform: translateY(8px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 16px; }
-  75% { transform: translateY(4px) rotate(67.5deg); }
-  100% { transform: translateY(0) rotate(90deg); }
-}
-
 @keyframes uivJumpLg {
   15% { border-bottom-right-radius: 4px; }
-  25% { transform: translateY(9px) rotate(22.5deg); }
-  50% { transform: translateY(18px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 36px; }
-  75% { transform: translateY(9px) rotate(67.5deg); }
+  25% { transform: translateY(8px) rotate(22.5deg); }
+  50% { transform: translateY(16px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 32px; }
+  75% { transform: translateY(8px) rotate(67.5deg); }
   100% { transform: translateY(0) rotate(90deg); }
 }
 
@@ -308,38 +258,31 @@ body.is-busy .hud-refresh-btn svg {
   100% { transform: rotate(360deg); }
 }
 
-@keyframes uivSweep {
-  0% { left: 0; right: auto; width: 0%; }
-  50% { left: 0; right: auto; width: 100%; }
-  50.1% { left: auto; right: 0; width: 100%; }
-  100% { left: auto; right: 0; width: 0%; }
-}
-
 @keyframes numPop {
   0% { transform: translateY(2px) scale(0.985); }
-  55% { transform: translateY(-1px) scale(1.025); }
+  55% { transform: translateY(-1px) scale(1.02); }
   100% { transform: translateY(0) scale(1); }
 }
 
 .num-ticking {
   display: inline-block;
-  animation: numPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: numPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes stepSlideIn {
-  0% { opacity: 0; transform: translateY(10px); }
+  0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
 .anim-enter {
-  animation: stepSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stepSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.anim-d1 { animation-delay: 45ms; }
-.anim-d2 { animation-delay: 90ms; }
-.anim-d3 { animation-delay: 135ms; }
+.anim-d1 { animation-delay: 40ms; }
+.anim-d2 { animation-delay: 80ms; }
+.anim-d3 { animation-delay: 120ms; }
 
-/* 按钮语义色彩体系：钴蓝试算 / 翠绿确认入账 / 红色仅限危险或卖出警示 */
+/* 按钮体系：Hover 保持 0 位移彻底根除边缘鬼畜抖动，仅在 :active 按下时反馈，加载时直接禁用 */
 .btn {
   outline: none;
   font-family: inherit;
@@ -349,37 +292,31 @@ body.is-busy .hud-refresh-btn svg {
   font-size: 14px;
   font-weight: 800;
   box-shadow: var(--shadow-sm);
-  transition-property: transform, box-shadow, background-color;
-  transition-duration: 120ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease, opacity 130ms ease;
 }
 
-.btn:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px var(--ink);
+.btn:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0px var(--ink);
 }
 
-.btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0px var(--ink);
+.btn:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 
-.btn-white {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.btn-cobalt {
+/* 主试算按钮：温润深炭黑配天青色微光呼应（告别刺眼大面积荧光蓝） */
+.btn-primary-calc {
   width: 100%;
-  background: var(--cobalt);
+  background: #232529;
   color: #FFFFFF;
   font-size: 15px;
   padding: 12px 18px;
-  box-shadow: var(--shadow-md);
+  box-shadow: 4px 4px 0px var(--sky);
 }
 
-.btn-cobalt:hover {
-  background: var(--cobalt-hover);
+.btn-primary-calc:hover:not(:disabled) {
+  background: #343840;
 }
 
 .btn-mint {
@@ -388,7 +325,7 @@ body.is-busy .hud-refresh-btn svg {
   padding: 9px 16px;
 }
 
-.btn-mint:hover {
+.btn-mint:hover:not(:disabled) {
   background: var(--mint-hover);
 }
 
@@ -404,11 +341,11 @@ body.is-busy .hud-refresh-btn svg {
   flex-shrink: 0;
 }
 
-.btn-secondary:hover {
-  background: var(--paper-soft);
+.btn-secondary:hover:not(:disabled) {
+  background: #F1ECE3;
 }
 
-/* 股票代码分段下划线可复制组件 */
+/* 股票代码分段下划线可复制组件（Hover 零缩放位移） */
 .copy-code {
   display: inline-flex;
   align-items: center;
@@ -423,13 +360,12 @@ body.is-busy .hud-refresh-btn svg {
   border-bottom: 1.5px dashed #8B8478;
   padding-bottom: 1px;
   line-height: 1.25;
-  transition-property: color, border-color;
-  transition-duration: 140ms;
+  transition: color 130ms ease, border-color 130ms ease;
 }
 
 .copy-code:hover .copy-code-text {
-  color: var(--cobalt);
-  border-bottom-color: var(--cobalt);
+  color: var(--indigo);
+  border-bottom-color: var(--indigo);
 }
 
 .copy-code-icon {
@@ -437,14 +373,12 @@ body.is-busy .hud-refresh-btn svg {
   align-items: center;
   justify-content: center;
   color: #787166;
-  transition-property: color, transform;
-  transition-duration: 140ms;
+  transition: color 130ms ease;
   flex-shrink: 0;
 }
 
 .copy-code:hover .copy-code-icon {
-  color: var(--cobalt);
-  transform: scale(1.08);
+  color: var(--indigo);
 }
 
 .copy-code.copied .copy-code-text {
@@ -456,13 +390,13 @@ body.is-busy .hud-refresh-btn svg {
   color: var(--mint);
 }
 
-/* 顶部4格盈亏看板与层叠上下文防遮挡 */
+/* 顶部4格盈亏看板（Hover 零位移防抖动，融入图二、图三顶部色点标识） */
 .kpi-grid {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 @media (max-width: 960px) {
@@ -478,28 +412,18 @@ body.is-busy .hud-refresh-btn svg {
   background: var(--paper);
   border: var(--border-w) solid var(--ink);
   border-radius: 14px;
-  padding: 15px 17px;
+  padding: 14px 16px;
   box-shadow: var(--shadow-md);
-  transition-property: transform, box-shadow;
-  transition-duration: 160ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 140ms ease;
 }
 
 .kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 5px 6px 0px var(--ink);
+  background: #FFFDF9;
 }
 
-/* 当宿主容器内有打开的 Popconfirm 时，提升整个层叠链并锁定位移，彻底防止下方窗口或相邻卡片遮挡 */
 .pop-host-active {
   position: relative !important;
   z-index: 85 !important;
-}
-
-.kpi-card.pop-host-active,
-.kpi-card.pop-host-active:hover {
-  transform: none !important;
-  box-shadow: var(--shadow-md) !important;
 }
 
 .kpi-label {
@@ -509,7 +433,7 @@ body.is-busy .hud-refresh-btn svg {
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 
 .kpi-value {
@@ -527,14 +451,14 @@ body.is-busy .hud-refresh-btn svg {
   font-variant-numeric: tabular-nums;
 }
 
-/* 复古描边桌面窗口容器 */
+/* 复古描边桌面窗口容器（已移除多窗口顶栏闪烁条） */
 .win-box {
   position: relative;
   background: var(--paper);
   border: 2.5px solid var(--ink);
   border-radius: 16px;
   box-shadow: 5px 5px 0px var(--ink);
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .win-bar {
@@ -543,30 +467,11 @@ body.is-busy .hud-refresh-btn svg {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 9px 15px;
   background: #EFEAE1;
   border-bottom: 2px solid var(--ink);
   border-radius: 13.5px 13.5px 0 0;
-  overflow: hidden;
-}
-
-.win-bar::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  width: 0%;
-  background: linear-gradient(90deg, var(--cobalt), #6B8AFE);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-
-body.is-busy .win-bar::after {
-  opacity: 1;
-  animation: uivSweep 0.9s ease-in-out infinite;
 }
 
 .win-dots {
@@ -581,9 +486,9 @@ body.is-busy .win-bar::after {
   border: 1.5px solid var(--ink);
 }
 
-.dot-r { background: #FF5F56; }
-.dot-y { background: #FFBD2E; }
-.dot-g { background: #27C93F; }
+.dot-r { background: #ED4B3E; }
+.dot-y { background: #F4BE37; }
+.dot-g { background: #24A876; }
 
 .win-title {
   font-size: 13px;
@@ -592,20 +497,39 @@ body.is-busy .win-bar::after {
 }
 
 .win-spacer {
-  width: 50px;
+  width: 44px;
   flex-shrink: 0;
 }
 
 .win-body {
-  padding: 18px 20px;
+  padding: 16px 18px;
 }
 
-/* 收益曲线图表组件 */
+/* 主双栏并排紧凑布局：左栏账本，右栏上下叠放【本月操作单 + 日月年双色收益曲线】 */
+.main-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 496px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.right-column-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* 收益曲线图表组件（紧凑黄金长宽比 + 红绿双色图例） */
 .chart-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .seg-group {
@@ -619,15 +543,19 @@ body.is-busy .win-bar::after {
 
 .seg-btn {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
   border: none;
-  border-radius: 6px;
-  padding: 3px 10px;
+  border-radius: 5px;
+  padding: 2px 9px;
   background: transparent;
   color: var(--muted);
-  transition-property: background-color, color;
-  transition-duration: 130ms;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.seg-btn:hover:not(.active) {
+  background: var(--paper-soft);
+  color: var(--ink);
 }
 
 .seg-btn.active {
@@ -640,21 +568,34 @@ body.is-busy .win-bar::after {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
-.chart-formula-hint {
+.chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--muted);
-  background: var(--paper-soft);
-  padding: 5px 11px;
-  border-radius: 8px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1.2px solid var(--ink);
 }
 
 .chart-headline-metric {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -662,7 +603,7 @@ body.is-busy .win-bar::after {
 .chart-stage {
   position: relative;
   width: 100%;
-  height: 224px;
+  height: 196px;
   user-select: none;
 }
 
@@ -675,14 +616,14 @@ body.is-busy .win-bar::after {
 
 .chart-tooltip {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 0;
   z-index: 30;
   min-width: 205px;
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 10px;
-  padding: 9px 12px;
+  padding: 8px 11px;
   box-shadow: 3px 3px 0px var(--ink);
   font-size: 12px;
   font-weight: 700;
@@ -710,20 +651,7 @@ body.is-busy .win-bar::after {
   display: flex;
   justify-content: space-between;
   gap: 14px;
-  line-height: 1.65;
-}
-
-/* 双栏操作区 */
-.main-grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: 502px 1fr;
-  gap: 20px;
-  align-items: start;
-}
-
-@media (max-width: 980px) {
-  .main-grid { grid-template-columns: 1fr; }
+  line-height: 1.6;
 }
 
 .hint-bar {
@@ -736,29 +664,35 @@ body.is-busy .win-bar::after {
   margin-bottom: 10px;
 }
 
+/* 左侧 ETF 列表：融入图三第2行同款高颜值描边内嵌色条卡片风格 */
 .etf-item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 11px 8px;
-  border-bottom: 1.5px solid var(--line-light);
-  transition-property: opacity, background-color;
-  transition-duration: 180ms;
+  padding: 10px 10px;
+  margin-bottom: 7px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-light);
+  background: var(--paper);
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
 }
 
 .etf-item-row.is-held {
-  background: #FFF9EB;
-  border-radius: 9px;
+  background: #EEF3FE;
+  border-color: var(--ink);
+  box-shadow: inset 4.5px 0 0 var(--indigo);
+  padding-left: 13px;
 }
 
 .etf-item-row.is-empty {
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .etf-item-row.is-empty:focus-within,
 .etf-item-row.is-empty:hover {
   opacity: 1;
+  border-color: #C5BDB0;
 }
 
 .held-badge {
@@ -784,10 +718,10 @@ body.is-busy .win-bar::after {
 }
 
 .role-dot {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  border: 1.5px solid var(--ink);
+  border: 1.6px solid var(--ink);
   flex-shrink: 0;
 }
 
@@ -796,7 +730,7 @@ body.is-busy .win-bar::after {
   font-weight: 700;
   color: var(--muted);
   margin-top: 3px;
-  padding-left: 20px;
+  padding-left: 22px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -819,24 +753,18 @@ body.is-busy .win-bar::after {
   font-weight: 900;
   line-height: 1;
   padding: 0;
-  transition-property: background-color, border-color, transform;
-  transition-duration: 110ms;
+  transition: background-color 110ms ease, border-color 110ms ease;
 }
 
 .step-adj:hover {
   border-color: var(--ink);
-  background: var(--cobalt-soft);
-}
-
-.step-adj:active {
-  transform: scale(0.90);
+  background: var(--sky-soft);
 }
 
 input[type="number"] {
-  cursor: var(--cursor-text);
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  width: 86px;
+  width: 84px;
   padding: 6px 8px;
   font-size: 15px;
   font-weight: 800;
@@ -846,27 +774,27 @@ input[type="number"] {
   border-radius: 8px;
   text-align: right;
   outline: none;
-  transition-property: background-color, border-color, box-shadow;
-  transition-duration: 140ms;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 input[type="number"]:focus {
   background: #FFFFFF;
   border-color: var(--ink);
-  box-shadow: 2px 2px 0px var(--cobalt);
+  box-shadow: 2px 2px 0px var(--sky);
 }
 
 .cash-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin: 14px 0 16px;
+  margin: 12px 0 14px;
 }
 
 .cash-field {
   background: var(--paper-soft);
   border-radius: 10px;
   padding: 10px 12px;
+  border: 1.5px solid var(--line-light);
   transition: background-color 0.15s ease;
 }
 
@@ -885,6 +813,12 @@ input[type="number"]:focus {
   font-weight: 800;
   color: var(--muted);
   margin: 0;
+}
+
+.cash-field input[type="number"] {
+  width: 100%;
+  background: #FFFFFF;
+  text-align: left;
 }
 
 .cash-field-note {
@@ -913,24 +847,17 @@ input[type="number"]:focus {
   padding: 2px 7px;
   background: transparent;
   color: var(--muted);
-  cursor: var(--cursor-pointer);
   user-select: none;
 }
 
 .flow-btn.active-in {
-  background: var(--cobalt);
-  color: #FFFFFF;
+  background: var(--sky);
+  color: var(--ink);
 }
 
 .flow-btn.active-out {
-  background: var(--ink);
-  color: #FFFFFF;
-}
-
-.cash-field input[type="number"] {
-  width: 100%;
-  background: #FFFFFF;
-  text-align: left;
+  background: var(--amber);
+  color: var(--ink);
 }
 
 .manual-sync-bar {
@@ -942,29 +869,29 @@ input[type="number"]:focus {
   gap: 8px;
 }
 
-/* 右侧操作单 */
+/* 右侧操作单（融入图二柔和分层色） */
 .status-banner {
   border: 2px solid var(--ink);
   border-radius: 11px;
-  padding: 13px 16px;
-  font-size: 15px;
+  padding: 12px 15px;
+  font-size: 14.5px;
   font-weight: 900;
   box-shadow: var(--shadow-sm);
-  margin-bottom: 16px;
 }
 
-.status-ok { background: var(--mint-soft); color: #096B3E; }
-.status-buy { background: var(--cobalt-soft); color: #1934B8; }
-.status-warn { background: var(--amber-soft); color: #8C5800; }
+.status-ok { background: var(--mint-soft); color: #106846; }
+.status-buy { background: var(--sky-soft); color: #0E587A; }
+.status-warn { background: var(--amber-soft); color: #784B00; }
 
 .step-card {
   border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 14px;
+  padding: 13px 15px;
+  margin-top: 13px;
+  border: 1.5px solid rgba(26, 26, 26, 0.12);
 }
 
 .step-sell { background: var(--coral-soft); }
-.step-buy { background: var(--cobalt-soft); }
+.step-buy { background: var(--sky-soft); }
 .step-alert { background: var(--amber-soft); }
 
 .step-head {
@@ -979,8 +906,8 @@ input[type="number"]:focus {
 }
 
 .step-sell .step-head { background: var(--coral); }
-.step-buy .step-head { background: var(--cobalt); }
-.step-alert .step-head { background: #D97706; }
+.step-buy .step-head { background: #1A7FA8; }
+.step-alert .step-head { background: #C97A08; }
 
 .action-item {
   display: flex;
@@ -988,9 +915,9 @@ input[type="number"]:focus {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 9px 4px;
+  padding: 8px 4px;
   border-bottom: 1px solid rgba(26, 26, 26, 0.08);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1001,7 +928,7 @@ input[type="number"]:focus {
 }
 
 .action-qty {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 900;
 }
 
@@ -1012,12 +939,12 @@ input[type="number"]:focus {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding-top: 14px;
-  margin-top: 14px;
+  padding-top: 13px;
+  margin-top: 13px;
   border-top: 1.5px dashed #CFC8BC;
 }
 
-/* Popconfirm 气泡二次确认框（正向确认按钮统一为钴蓝色，仅危险操作用红色） */
+/* Popconfirm 气泡二次确认框（参考图二 Popconfirm 柔和薰衣草紫与松石绿搭配，零刺眼荧光蓝） */
 .popconfirm {
   position: absolute;
   right: 0;
@@ -1027,21 +954,21 @@ input[type="number"]:focus {
   border: 2px solid var(--ink);
   border-radius: 12px;
   padding: 14px;
-  box-shadow: 4px 4px 0px var(--ink);
+  box-shadow: 4px 4px 0px var(--purple);
   z-index: 90;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(8px) scale(0.94);
+  transform: translateY(8px) scale(0.95);
   transform-origin: bottom right;
   transition-property: opacity, transform, visibility;
-  transition-duration: 170ms;
+  transition-duration: 160ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .popconfirm.pop-top-left {
   transform-origin: top left;
-  transform: translateY(-6px) scale(0.94);
+  transform: translateY(-6px) scale(0.95);
 }
 
 .popconfirm.open {
@@ -1055,7 +982,7 @@ input[type="number"]:focus {
   font-size: 14px;
   font-weight: 900;
   color: var(--ink);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .popconfirm-desc {
@@ -1081,13 +1008,17 @@ input[type="number"]:focus {
   border-radius: 7px;
   border: 2px solid var(--ink);
   box-shadow: 2px 2px 0px var(--ink);
-  transition-property: transform, box-shadow, background-color;
-  transition-duration: 100ms;
+  transition: background-color 110ms ease, opacity 110ms ease;
 }
 
-.btn-mini:active {
+.btn-mini:active:not(:disabled) {
   transform: translate(1px, 1px);
   box-shadow: 1px 1px 0px var(--ink);
+}
+
+.btn-mini:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 
 .btn-mini-cancel {
@@ -1095,18 +1026,17 @@ input[type="number"]:focus {
   color: var(--ink);
 }
 
+.btn-mini-cancel:hover:not(:disabled) {
+  background: var(--paper-soft);
+}
+
 .btn-mini-ok {
-  background: var(--cobalt);
+  background: var(--mint);
   color: #FFFFFF;
 }
 
-.btn-mini-ok:hover {
-  background: var(--cobalt-hover);
-}
-
-.btn-mini-danger {
-  background: var(--coral);
-  color: #FFFFFF;
+.btn-mini-ok:hover:not(:disabled) {
+  background: var(--mint-hover);
 }
 
 /* 底部对照表与历史记录切换 */
@@ -1124,12 +1054,11 @@ input[type="number"]:focus {
   border: 1.5px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
-  transition-property: background-color, color, transform;
-  transition-duration: 130ms;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.tab-pill:active {
-  transform: scale(0.96);
+.tab-pill:hover:not(.active) {
+  background: var(--paper-soft);
 }
 
 .tab-pill.active {
@@ -1138,7 +1067,7 @@ input[type="number"]:focus {
 }
 
 .tab-pane-anim {
-  animation: stepSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stepSlideIn 0.20s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 table {
@@ -1180,10 +1109,14 @@ tbody tr:hover {
 
 .tiny-link {
   font-size: 12px;
-  color: var(--cobalt);
+  color: #2B59C3;
   text-decoration: underline;
   background: none;
   border: none;
   font-weight: 800;
   padding: 0;
+}
+
+.tiny-link:hover {
+  color: var(--ink);
 }

@@ -1,10 +1,23 @@
 const activeAnimations = new WeakMap();
 
-export function waitMs(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+export function setButtonBusy(btn, busy, busyLabel = '处理中...') {
+  if (!btn) return;
+  if (busy) {
+    if (!btn.dataset.origHtml) {
+      btn.dataset.origHtml = btn.innerHTML;
+    }
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-spinner"></span>${busyLabel}`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
 }
 
-export function animateNumber(el, targetVal, formatter, duration = 440) {
+export function animateNumber(el, targetVal, formatter, duration = 380) {
   if (!el) return;
   const prevRaw = el.dataset.numVal;
   const isFirst = prevRaw === undefined;
@@ -109,7 +122,6 @@ export function initCopyCodeDelegation(onCopied) {
   });
 }
 
-/* 统一管理 Popconfirm 气泡开关与父级层叠上下文提升，防止被下方窗口顶栏或相邻卡片遮挡 */
 export function closeAllPopconfirms() {
   document.querySelectorAll('.popconfirm.open').forEach(el => {
     el.classList.remove('open');
@@ -134,7 +146,6 @@ export function openPopconfirmById(popId) {
   });
 }
 
-/* A股场内连续交易时段判定：周一至周五 09:15-11:30 与 13:00-15:00，并校验当日是否休市 */
 export function isMarketTradingNow(latestQuoteTime = '') {
   const now = new Date();
   const day = now.getDay();

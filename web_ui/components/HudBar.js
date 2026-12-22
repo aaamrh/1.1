@@ -8,7 +8,7 @@ export class HudBar {
     this.autoRefreshEnabled = true;
     this.secondsLeft = 60;
     this.latestQuoteTime = '';
-    this.isBusy = false;
+    this.isRefreshing = false;
     this.toastTimer = null;
     this.timerHandle = null;
     this.renderShell();
@@ -17,13 +17,12 @@ export class HudBar {
   renderShell() {
     this.noticeMount.innerHTML = `
       <div class="notice-pop" id="noticeBox" aria-live="polite">
-        <div class="uiv-cube"></div>
         <span class="notice-done-dot">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
         </span>
-        <span class="uiv-text" id="noticeText">正在更新最新报价...</span>
+        <span class="uiv-text" id="noticeText">操作已完成</span>
       </div>
     `;
 
@@ -52,6 +51,15 @@ export class HudBar {
     document.getElementById('refreshBtn').addEventListener('click', () => {
       if (this.onManualRefresh) this.onManualRefresh(false);
     });
+  }
+
+  setRefreshBusy(busy) {
+    this.isRefreshing = busy;
+    const btn = document.getElementById('refreshBtn');
+    if (btn) {
+      btn.disabled = busy;
+      btn.classList.toggle('is-loading', busy);
+    }
   }
 
   updateQuoteTimestamp(fullStamp) {
@@ -101,36 +109,16 @@ export class HudBar {
     this.syncSessionUi();
   }
 
-  setLoading(active, labelText = '正在更新最新报价...', keepForToast = false) {
-    this.isBusy = active;
-    document.body.classList.toggle('is-busy', active);
-    const box = document.getElementById('noticeBox');
-    const txt = document.getElementById('noticeText');
-    if (active) {
-      if (this.toastTimer) {
-        clearTimeout(this.toastTimer);
-        this.toastTimer = null;
-      }
-      txt.textContent = labelText;
-      box.classList.remove('is-toast');
-      box.classList.add('visible');
-    } else if (!keepForToast) {
-      box.classList.remove('visible', 'is-toast');
-    }
-  }
-
   showToast(msg) {
     const box = document.getElementById('noticeBox');
     const txt = document.getElementById('noticeText');
     txt.textContent = msg;
-    box.classList.add('is-toast', 'visible');
+    box.classList.add('visible');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
-      if (!this.isBusy) {
-        box.classList.remove('visible', 'is-toast');
-      }
+      box.classList.remove('visible');
       this.toastTimer = null;
-    }, 2200);
+    }, 2000);
   }
 
   resetCountdown() {
@@ -148,7 +136,7 @@ export class HudBar {
         this.syncSessionUi();
         return;
       }
-      if (!this.autoRefreshEnabled || this.isBusy) return;
+      if (!this.autoRefreshEnabled || this.isRefreshing) return;
       this.secondsLeft -= 1;
       if (this.secondsLeft <= 0) {
         this.secondsLeft = 60;
