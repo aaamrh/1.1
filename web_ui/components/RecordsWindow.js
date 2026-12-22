@@ -96,13 +96,13 @@ export class RecordsWindow {
               <div class="popconfirm-title">手动登记现金分红</div>
               <div class="popconfirm-desc">确认后累加至账上可用现金，净本金不变</div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-                <select id="manualDivCode" style="padding:6px; border-radius:7px; border:1.5px solid #CFC8BC; font-weight:800; font-family:inherit;">
+                <select id="manualDivCode" class="pop-select-input">
                   <option value="511220">511220 城投债ETF</option>
                   <option value="512890">512890 红利低波ETF</option>
                   <option value="159915">159915 创业板ETF</option>
                   <option value="518880">518880 黄金ETF</option>
                 </select>
-                <input type="text" id="manualDivDate" placeholder="YYYY-MM-DD" style="width:100%; padding:6px 8px; border-radius:7px; border:1.5px solid #CFC8BC; font-weight:800; font-family:inherit;">
+                <input type="text" id="manualDivDate" class="pop-text-input" placeholder="YYYY-MM-DD">
               </div>
               <input type="number" id="manualDivAmt" min="0.01" step="0.01" placeholder="到账现金分红金额（元）" style="width:100%; text-align:left;">
               <div class="popconfirm-actions">
@@ -269,7 +269,7 @@ export class RecordsWindow {
         : '--';
 
       const tr = document.getElementById('cmp_tr_' + r.code);
-      if (tr) tr.style.background = isHeld ? '#FAF6EE' : '';
+      if (tr) tr.classList.toggle('is-held-tr', isHeld);
       const codeCell = document.getElementById('cmp_code_' + r.code);
       if (codeCell) codeCell.innerHTML = renderCopyCodeHtml(r.code);
 

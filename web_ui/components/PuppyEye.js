@@ -11,7 +11,6 @@ export class PuppyEye {
     this.currY = 0;
     this.rafId = null;
     this.blinkTimer = null;
-    this.isHovered = false;
 
     this.render();
     this.bindEvents();
@@ -20,90 +19,87 @@ export class PuppyEye {
   }
 
   render() {
+    // 绘本风坐姿小白狗：平头顶 + 橘色倒三角折耳 + 3/4 圆鼓吻部与超大黑鼻头 + 紧挨竖条黑豆眼 + 单爪捂眼
     this.mount.innerHTML = `
-      <button type="button" class="puppy-eye-btn" id="kpiPrivacyBtn" aria-label="切换隐藏金额与标的代码">
-        <svg class="puppy-svg" viewBox="0 0 64 54" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <g class="pup-head-wrap">
-            <path class="pup-ear pup-ear-l"
-              d="M 19.5 15.5 C 11 14.5, 6.8 22.5, 8 33.5 C 8.6 38.5, 13.8 39.2, 16.8 35 C 18.2 31.8, 18.6 23, 20.5 18 Z"/>
-            <path class="pup-ear pup-ear-r"
-              d="M 44.5 15.5 C 53 14.5, 57.2 22.5, 56 33.5 C 55.4 38.5, 50.2 39.2, 47.2 35 C 45.8 31.8, 45.4 23, 43.5 18 Z"/>
+      <button type="button" class="puppy-global-btn" id="globalPrivacyBtn" aria-label="切换隐藏金额与标的代码">
+        <svg class="puppy-book-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <!-- 绘本姜黄色/夜蓝色手绘小方格背景 -->
+          <rect class="pbook-frame" x="3" y="3" width="58" height="58" rx="11"/>
 
-            <g class="pup-face-group" id="pupFaceGroup">
-              <path class="pup-face"
-                d="M 17 23 C 17 11.2, 47 11.2, 47 23 C 49.6 31.2, 47.4 43.8, 32 43.8 C 16.6 43.8, 14.4 31.2, 17 23 Z"/>
-              <path class="pup-forehead-patch"
-                d="M 21.5 14.8 C 27 12.2, 37 12.2, 42.5 14.8 C 39.5 18.5, 35.2 17.8, 32 15.6 C 28.8 17.8, 24.5 18.5, 21.5 14.8 Z"/>
+          <!-- 翘起的橘棕色月牙小尾巴 -->
+          <path class="pbook-tail"
+            d="M 47.5 52.5 C 53.5 52.2, 57.5 47.2, 56.8 40.5 C 54.5 45.2, 51.2 48.2, 46.5 49.2 Z"/>
 
-              <ellipse class="pup-brow" cx="24" cy="18.6" rx="2.1" ry="1.25"/>
-              <ellipse class="pup-brow" cx="40" cy="18.6" rx="2.1" ry="1.25"/>
-
-              <ellipse class="pup-blush" cx="18.4" cy="33.6" rx="3.4" ry="2.0"/>
-              <ellipse class="pup-blush" cx="45.6" cy="33.6" rx="3.4" ry="2.0"/>
-
-              <g class="pup-eyes-open" id="pupEyesOpen">
-                <ellipse cx="24" cy="26.6" rx="5.0" ry="5.4" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2"/>
-                <ellipse cx="40" cy="26.6" rx="5.0" ry="5.4" fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2"/>
-
-                <g id="pupPupilL">
-                  <circle cx="24" cy="26.6" r="3.15" fill="#1A1A1A"/>
-                  <circle cx="25.15" cy="25.35" r="1.15" fill="#FFFFFF"/>
-                  <circle cx="22.9" cy="27.8" r="0.55" fill="#FFFFFF" opacity="0.85"/>
-                </g>
-
-                <g id="pupPupilR">
-                  <circle cx="40" cy="26.6" r="3.15" fill="#1A1A1A"/>
-                  <circle cx="41.15" cy="25.35" r="1.15" fill="#FFFFFF"/>
-                  <circle cx="38.9" cy="27.8" r="0.55" fill="#FFFFFF" opacity="0.85"/>
-                </g>
-              </g>
-
-              <g class="pup-eyes-shut" id="pupEyesShut">
-                <path d="M 19.6 26.8 Q 24 30.2 28.4 26.8" fill="none" stroke="#1A1A1A" stroke-width="2.25" stroke-linecap="round"/>
-                <path d="M 35.6 26.8 Q 40 30.2 44.4 26.8" fill="none" stroke="#1A1A1A" stroke-width="2.25" stroke-linecap="round"/>
-              </g>
-
-              <g class="pup-muzzle" id="pupMuzzle">
-                <path class="pup-tongue" d="M 30.2 37.3 C 30.2 40.7, 33.8 40.7, 33.8 37.3 Z"/>
-                <path d="M 29.2 32.3 C 29.2 30.8, 34.8 30.8, 34.8 32.3 C 34.8 34.1, 33.2 35.3, 32 35.3 C 30.8 35.3, 29.2 34.1, 29.2 32.3 Z" fill="#1A1A1A"/>
-                <ellipse cx="31.2" cy="32.0" rx="1.1" ry="0.52" fill="#FFFFFF" opacity="0.78"/>
-                <path d="M 27.5 36.4 Q 29.8 38.6 32 36.2 Q 34.2 38.6 36.5 36.4" fill="none" stroke="#1A1A1A" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-            </g>
-
-            <!-- 单只右前爪斜向伸上来捂住眼睛（圆润山竹三趾狗爪，无直角折弯） -->
-            <g class="pup-paw-cover" id="pupPawCover">
-              <path class="pup-paw-arm"
-                d="M 46.5 45.2 C 50.2 38.8, 48.2 30.2, 42.4 25.4 C 36.2 20.6, 26.8 19.2, 20.2 20.8 C 16.4 21.7, 14.8 25.0, 16.2 27.8 C 15.2 29.8, 17.0 32.2, 19.8 32.0 C 21.2 33.6, 24.4 33.6, 26.8 32.0 C 31.8 31.6, 36.4 33.8, 38.6 38.8 C 39.8 41.6, 42.6 45.8, 46.5 45.2 Z"/>
-              <!-- 爪背浅杏色小狗毛斑 -->
-              <path d="M 32.5 22.4 C 37.8 23.2, 43.0 27.2, 45.4 33.5 C 46.2 36.0, 45.4 39.2, 43.6 39.8 C 41.4 36.2, 37.6 31.0, 31.8 29.4 C 29.2 28.6, 29.6 22.0, 32.5 22.4 Z"
-                fill="#E5BC92" opacity="0.72"/>
-              <!-- 爪尖微翻出的粉嫩小肉垫 -->
-              <ellipse cx="23.4" cy="26.8" rx="2.7" ry="1.9" transform="rotate(-14 23.4 26.8)" fill="#F5ABA4" opacity="0.9"/>
-              <circle cx="19.2" cy="24.5" r="1.05" fill="#F5ABA4" opacity="0.9"/>
-              <circle cx="18.6" cy="27.4" r="1.05" fill="#F5ABA4" opacity="0.9"/>
-              <circle cx="20.4" cy="29.8" r="1.0" fill="#F5ABA4" opacity="0.9"/>
-              <!-- 圆润脚趾分界线 -->
-              <path d="M 16.3 27.7 L 19.2 27.3 M 19.8 31.8 L 21.6 29.8" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- 纯白坐姿身体与后腿弧线 -->
+          <g class="pbook-body">
+            <path d="M 25.5 34.5 L 25.0 55.2 C 25.0 56.5, 49.5 56.5, 49.5 54.2 C 50.2 47.5, 46.2 40.5, 43.2 31.8 Z"
+              fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.4" stroke-linejoin="round"/>
+            <!-- 后腿折叠弧线 -->
+            <path d="M 38.2 55.4 C 38.0 47.2, 45.2 46.2, 47.6 51.8"
+              fill="none" stroke="#1A1A1A" stroke-width="2.1" stroke-linecap="round"/>
+            <!-- 左前腿站立线与脚趾短线 -->
+            <path d="M 31.2 43.5 L 31.2 55.4 M 27.3 53.2 L 27.3 55.5 M 29.3 53.2 L 29.3 55.5"
+              fill="none" stroke="#1A1A1A" stroke-width="1.9" stroke-linecap="round"/>
+            <!-- 右前腿平时并排站立（捂眼时抬起隐藏） -->
+            <g class="pbook-leg-r-rest">
+              <path d="M 36.8 43.5 L 36.8 55.4 M 33.2 53.2 L 33.2 55.5 M 35.1 53.2 L 35.1 55.5"
+                fill="none" stroke="#1A1A1A" stroke-width="1.9" stroke-linecap="round"/>
             </g>
           </g>
 
-          <!-- 平时乖巧扒在窗台下沿的两只小爪尖（单爪捂眼时右爪抬起隐藏，只留左爪扒台沿） -->
-          <g class="pup-paw-rest-l">
-            <ellipse cx="18.2" cy="46.2" rx="5.3" ry="3.8" fill="#FFFDF8" stroke="#1A1A1A" stroke-width="2.05"/>
-            <path d="M 16.5 44.1 V 47.4 M 19.9 44.1 V 47.4" stroke="#1A1A1A" stroke-width="1.45" stroke-linecap="round"/>
-          </g>
-          <g class="pup-paw-rest-r">
-            <ellipse cx="45.8" cy="46.2" rx="5.3" ry="3.8" fill="#FFFDF8" stroke="#1A1A1A" stroke-width="2.05"/>
-            <path d="M 44.1 44.1 V 47.4 M 47.5 44.1 V 47.4" stroke="#1A1A1A" stroke-width="1.45" stroke-linecap="round"/>
+          <!-- 绘本小狗头部：平头顶 + 左侧圆鼓吻部 + 超大纯黑椭圆鼻 + 双三角折耳 + 竖豆豆眼 -->
+          <g class="pbook-head-wrap" id="pupHeadWrap">
+            <!-- 左后方橘色倒三角折耳 -->
+            <path class="pbook-ear pbook-ear-l"
+              d="M 20.5 14.8 L 12.8 16.4 L 16.6 25.8 L 21.8 19.5 Z"/>
+
+            <!-- 平头顶与 3/4 圆鼓口鼻一体纯白头部 -->
+            <g id="pupFaceGroup">
+              <path d="M 19.8 14.8 Q 33.0 14.2 45.5 15.0 L 43.8 32.8 C 39.5 36.2, 31.0 37.8, 22.0 37.0 C 13.0 36.2, 10.8 25.2, 18.8 23.2 Z"
+                fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.4" stroke-linejoin="round"/>
+
+              <!-- 睁眼态：绘本标志性两颗紧挨纯黑小竖条豆豆眼（随鼠标平滑移动追视） -->
+              <g class="pbook-eyes-open" id="pupEyesOpen">
+                <g id="pupPupilGroup">
+                  <ellipse cx="27.8" cy="20.6" rx="1.45" ry="2.55" fill="#1A1A1A"/>
+                  <ellipse cx="32.4" cy="20.6" rx="1.45" ry="2.55" fill="#1A1A1A"/>
+                </g>
+              </g>
+
+              <!-- 闭眼态：绘本原画同款 > < 折线眯眼 -->
+              <g class="pbook-eyes-shut" id="pupEyesShut">
+                <path d="M 25.8 19.2 L 28.8 20.8 L 25.8 22.4" fill="none" stroke="#1A1A1A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M 34.4 19.2 L 31.4 20.8 L 34.4 22.4" fill="none" stroke="#1A1A1A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+
+              <!-- 超大颗纯黑椭圆鼻头与嘴角微笑小勾（带轻微视差） -->
+              <g id="pupMuzzle">
+                <ellipse cx="19.6" cy="29.4" rx="5.3" ry="4.4" transform="rotate(-8 19.6 29.4)" fill="#1A1A1A"/>
+                <path d="M 26.8 32.5 Q 28.8 35.4 30.8 32.8" fill="none" stroke="#1A1A1A" stroke-width="2.0" stroke-linecap="round"/>
+              </g>
+            </g>
+
+            <!-- 右侧前景橘色倒三角折耳 -->
+            <path class="pbook-ear pbook-ear-r"
+              d="M 38.6 14.9 L 49.4 15.8 L 44.8 28.6 L 38.5 20.4 Z"/>
+
+            <!-- 单只右前爪抬起斜捂住额头豆豆眼（腿根与纯白身体自然衔接不封底线，带绘本浅粉小肉垫） -->
+            <g class="pbook-paw-cover" id="pupPawCover">
+              <path d="M 39.6 46.5 C 42.0 37.0, 40.8 25.6, 36.2 21.0 C 32.4 17.3, 25.0 16.6, 22.6 19.8 C 21.0 21.9, 22.3 25.5, 25.8 25.9 C 29.6 26.3, 32.8 28.6, 33.5 36.5 L 33.6 46.5"
+                fill="#FFFFFF" stroke="#1A1A1A" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- 绘本图2同款浅粉小肉垫与脚趾豆 -->
+              <ellipse cx="27.8" cy="22.4" rx="2.3" ry="1.5" transform="rotate(-12 27.8 22.4)" fill="#F29C96"/>
+              <circle cx="24.6" cy="20.6" r="0.85" fill="#F29C96"/>
+              <circle cx="24.3" cy="22.7" r="0.85" fill="#F29C96"/>
+              <circle cx="25.6" cy="24.4" r="0.8" fill="#F29C96"/>
+            </g>
           </g>
         </svg>
       </button>
     `;
 
-    this.btnEl = this.mount.querySelector('#kpiPrivacyBtn');
-    this.pupilLEl = this.mount.querySelector('#pupPupilL');
-    this.pupilREl = this.mount.querySelector('#pupPupilR');
+    this.btnEl = this.mount.querySelector('#globalPrivacyBtn');
+    this.pupilGroupEl = this.mount.querySelector('#pupPupilGroup');
     this.muzzleEl = this.mount.querySelector('#pupMuzzle');
     this.faceGroupEl = this.mount.querySelector('#pupFaceGroup');
     this.eyesOpenEl = this.mount.querySelector('#pupEyesOpen');
@@ -116,12 +112,10 @@ export class PuppyEye {
     });
 
     this.btnEl.addEventListener('mouseenter', () => {
-      this.isHovered = true;
       this.btnEl.classList.add('is-hovered');
     });
 
     this.btnEl.addEventListener('mouseleave', () => {
-      this.isHovered = false;
       this.btnEl.classList.remove('is-hovered');
     });
 
@@ -141,8 +135,8 @@ export class PuppyEye {
     const rect = this.btnEl.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.48;
+    const cx = rect.left + rect.width * 0.48;
+    const cy = rect.top + rect.height * 0.36;
     const dx = clientX - cx;
     const dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
@@ -153,11 +147,12 @@ export class PuppyEye {
       return;
     }
 
-    // 随距离平滑过渡，最大眼球移动半径约 2.45 SVG 单位
-    const maxR = 2.45;
-    const factor = Math.min(1, dist / 190);
-    this.targetX = (dx / dist) * maxR * factor;
-    this.targetY = (dy / dist) * (maxR * 0.9) * factor;
+    // 额头留白区豆豆眼平滑追视范围
+    const maxRx = 3.2;
+    const maxRy = 2.3;
+    const factor = Math.min(1, dist / 240);
+    this.targetX = (dx / dist) * maxRx * factor;
+    this.targetY = (dy / dist) * maxRy * factor;
   }
 
   ensureLoop() {
@@ -170,7 +165,7 @@ export class PuppyEye {
       }
       const dt = Math.min(0.06, Math.max(0.004, (now - lastTs) / 1000));
       lastTs = now;
-      const alpha = 1 - Math.pow(0.00015, dt);
+      const alpha = 1 - Math.pow(0.00018, dt);
 
       this.currX += (this.targetX - this.currX) * alpha;
       this.currY += (this.targetY - this.currY) * alpha;
@@ -196,18 +191,16 @@ export class PuppyEye {
   }
 
   applyGazeTransform(gx, gy) {
-    if (this.pupilLEl && this.pupilREl) {
-      const pTf = `translate(${gx.toFixed(2)} ${gy.toFixed(2)})`;
-      this.pupilLEl.setAttribute('transform', pTf);
-      this.pupilREl.setAttribute('transform', pTf);
+    if (this.pupilGroupEl) {
+      this.pupilGroupEl.setAttribute('transform', `translate(${gx.toFixed(2)} ${gy.toFixed(2)})`);
     }
     if (this.muzzleEl) {
-      const mx = gx * 0.42;
+      const mx = gx * 0.45;
       const my = gy * 0.32;
       this.muzzleEl.setAttribute('transform', `translate(${mx.toFixed(2)} ${my.toFixed(2)})`);
     }
     if (this.faceGroupEl) {
-      const fx = gx * 0.22;
+      const fx = gx * 0.24;
       const fy = gy * 0.16;
       this.faceGroupEl.setAttribute('transform', `translate(${fx.toFixed(2)} ${fy.toFixed(2)})`);
     }
@@ -215,13 +208,13 @@ export class PuppyEye {
 
   scheduleNextBlink() {
     if (this.blinkTimer) clearTimeout(this.blinkTimer);
-    const delay = 3200 + Math.random() * 2800;
+    const delay = 3400 + Math.random() * 2800;
     this.blinkTimer = setTimeout(() => {
       if (!isPrivacyHidden() && this.eyesOpenEl) {
         this.eyesOpenEl.classList.add('is-blinking');
         setTimeout(() => {
           if (this.eyesOpenEl) this.eyesOpenEl.classList.remove('is-blinking');
-        }, 135);
+        }, 130);
       }
       this.scheduleNextBlink();
     }, delay);
@@ -232,8 +225,8 @@ export class PuppyEye {
     const masked = isPrivacyHidden();
     this.btnEl.classList.toggle('is-covering', masked);
     this.btnEl.title = masked
-      ? '小狗正捂眼隐藏金额与标的代码（点击松开小爪恢复显示）'
-      : '点击让小狗捂住眼睛（隐藏全部金额与标的代码，仅展示收益率）';
+      ? '小狗正单爪捂眼隐藏金额与代码（点击放下爪子恢复显示）'
+      : '点击让小狗单爪捂眼（隐藏全部金额与标的代码，保留收益率）';
 
     if (masked) {
       if (this.rafId !== null) {

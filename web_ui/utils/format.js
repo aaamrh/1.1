@@ -1,10 +1,43 @@
 const activeAnimations = new WeakMap();
 const PRIVACY_STORAGE_KEY = 'etf_dashboard_privacy_hidden';
+const THEME_STORAGE_KEY = 'etf_dashboard_dark_mode';
 const privacyListeners = new Set();
+const themeListeners = new Set();
 
 let privacyHidden = false;
+let darkMode = false;
 if (typeof window !== 'undefined' && window.localStorage) {
   privacyHidden = window.localStorage.getItem(PRIVACY_STORAGE_KEY) === '1';
+  darkMode = window.localStorage.getItem(THEME_STORAGE_KEY) === '1';
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  }
+}
+
+export function isDarkMode() {
+  return darkMode;
+}
+
+export function setDarkMode(dark) {
+  const next = Boolean(dark);
+  darkMode = next;
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? '1' : '0');
+  }
+  themeListeners.forEach(fn => fn(darkMode));
+  return darkMode;
+}
+
+export function toggleDarkMode() {
+  return setDarkMode(!darkMode);
+}
+
+export function onThemeChange(listener) {
+  themeListeners.add(listener);
+  return () => themeListeners.delete(listener);
 }
 
 export const EYE_OPEN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;

@@ -1,4 +1,4 @@
-import { fmtExactMoney, fmtPct, isPrivacyHidden, pnlClass } from '../utils/format.js';
+import { fmtExactMoney, fmtPct, isDarkMode, isPrivacyHidden, pnlClass } from '../utils/format.js';
 import { ProfitCalendar } from './ProfitCalendar.js';
 
 const COLOR_ABOVE = '#E5483B';  // 高于投入本金：暖朱红
@@ -281,6 +281,13 @@ export class ProfitChart {
     });
 
     let gridHtml = '';
+    const dark = isDarkMode();
+    const gridStroke = dark ? '#2B3140' : '#EAE4DA';
+    const axisFill = dark ? '#9B958C' : '#625D56';
+    const zeroStroke = dark ? '#9B958C' : '#1A1A1A';
+    const dotBgFill = dark ? '#1C2029' : '#FFFFFF';
+    const dotBorderStroke = dark ? '#ECE7DF' : '#1A1A1A';
+
     const ticks = 4;
     for (let k = 0; k <= ticks; k++) {
       const tv = minV + ((maxV - minV) * (ticks - k)) / ticks;
@@ -289,13 +296,13 @@ export class ProfitChart {
         ? (Math.abs(tv) >= 100 ? `${tv >= 0 ? '+' : ''}¥${Math.round(tv).toLocaleString()}` : `${tv > 0.04 ? '+' : ''}¥${tv.toFixed(1)}`)
         : `${tv > 0.004 ? '+' : ''}${tv.toFixed(2)}%`;
       gridHtml += `
-        <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#EAE4DA" stroke-width="1"/>
-        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#625D56" font-size="10.5" font-weight="700">${label}</text>
+        <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="${gridStroke}" stroke-width="1"/>
+        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="${axisFill}" font-size="10.5" font-weight="700">${label}</text>
       `;
     }
 
     gridHtml += `
-      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="4 3" opacity="0.55"/>
+      <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="${zeroStroke}" stroke-width="1.3" stroke-dasharray="4 3" opacity="0.55"/>
     `;
 
     let xLabelsHtml = '';
@@ -315,7 +322,7 @@ export class ProfitChart {
       const cx = xOf(idx);
       const anchor = idx === 0 ? 'start' : (idx === pts.length - 1 ? 'end' : 'middle');
       xLabelsHtml += `
-        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#625D56" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="${axisFill}" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
       `;
     });
 
@@ -330,7 +337,7 @@ export class ProfitChart {
     if (this.showHs300) {
       const hsPts = this.coords.map(c => `${c.x.toFixed(2)},${c.hy.toFixed(2)}`).join(' ');
       const hsCircles = this.coords.length <= 18
-        ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="2.8" fill="#FFFFFF" stroke="${COLOR_HS300}" stroke-width="1.6"/>`).join('')
+        ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="2.8" fill="${dotBgFill}" stroke="${COLOR_HS300}" stroke-width="1.6"/>`).join('')
         : `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.hy.toFixed(2)}" r="3.4" fill="${COLOR_HS300}"/>`;
       hs300LayerHtml = `
         <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="1.9" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
@@ -342,11 +349,11 @@ export class ProfitChart {
     if (this.coords.length <= 18) {
       this.coords.forEach(c => {
         const dotColor = c.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
-        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.5" fill="#FFFFFF" stroke="${dotColor}" stroke-width="2.1"/>`;
+        dotsHtml += `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="3.5" fill="${dotBgFill}" stroke="${dotColor}" stroke-width="2.1"/>`;
       });
     } else {
       const endColor = lastC.raw.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
-      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4" fill="${endColor}" stroke="#1A1A1A" stroke-width="1.4"/>`;
+      dotsHtml = `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.y.toFixed(2)}" r="4" fill="${endColor}" stroke="${dotBorderStroke}" stroke-width="1.4"/>`;
     }
 
     svg.innerHTML = `
@@ -378,9 +385,9 @@ export class ProfitChart {
         <polyline points="${linePts}" fill="none" stroke="${COLOR_BELOW}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
       ${dotsHtml}
-      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.2" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle id="chartHoverHsDot" cx="0" cy="0" r="4.2" fill="${COLOR_HS300}" stroke="#FFFFFF" stroke-width="1.5" visibility="hidden"/>
-      <circle id="chartHoverDot" cx="0" cy="0" r="5" fill="${COLOR_ABOVE}" stroke="#1A1A1A" stroke-width="1.6" visibility="hidden"/>
+      <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${zeroStroke}" stroke-width="1.2" stroke-dasharray="3 3" visibility="hidden"/>
+      <circle id="chartHoverHsDot" cx="0" cy="0" r="4.2" fill="${COLOR_HS300}" stroke="${dotBgFill}" stroke-width="1.5" visibility="hidden"/>
+      <circle id="chartHoverDot" cx="0" cy="0" r="5" fill="${COLOR_ABOVE}" stroke="${dotBorderStroke}" stroke-width="1.6" visibility="hidden"/>
     `;
   }
 

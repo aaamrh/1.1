@@ -4,10 +4,14 @@ import { ProfitChart } from './components/ProfitChart.js';
 import { HoldingsLedger } from './components/HoldingsLedger.js';
 import { OrderPanel } from './components/OrderPanel.js';
 import { RecordsWindow } from './components/RecordsWindow.js';
+import { PuppyEye } from './components/PuppyEye.js';
+import { PullLamp } from './components/PullLamp.js';
 import {
   closeAllPopconfirms,
   initCopyCodeDelegation,
   onPrivacyChange,
+  onThemeChange,
+  toggleDarkMode,
   togglePrivacyHidden,
 } from './utils/format.js';
 
@@ -27,10 +31,23 @@ class StrategyDashboardApp {
       this.hud.showToast(hidden ? '已隐藏金额与标的代码' : '已恢复显示金额与标的代码');
     };
 
+    this.puppyEye = new PuppyEye({
+      mount: document.getElementById('globalPuppyMount'),
+      onToggle: handleTogglePrivacy,
+    });
+
     this.hud = new HudBar({
       noticeMount: document.getElementById('hudNoticeMount'),
       pillMount: document.getElementById('hudPillMount'),
       onManualRefresh: silent => this.refreshQuotes(silent),
+    });
+
+    this.pullLamp = new PullLamp({
+      mount: document.getElementById('globalLampMount'),
+      onToggleTheme: () => {
+        const dark = toggleDarkMode();
+        this.hud.showToast(dark ? '已关灯（暗夜模式）' : '已开灯（日间模式）');
+      },
     });
 
     this.kpi = new KpiBoard({
@@ -41,7 +58,6 @@ class StrategyDashboardApp {
       onPlanSellWithdraw: amt => this.planSellWithdraw(amt),
       onCompleteLockedWithdraw: (remCash, pendingAmt) => this.completePendingWithdraw(remCash, pendingAmt),
       onCancelLockedWithdraw: () => this.cancelPendingWithdraw(),
-      onTogglePrivacy: handleTogglePrivacy,
       onPrivacyNotice: msg => this.hud.showToast(msg),
     });
 
@@ -80,11 +96,16 @@ class StrategyDashboardApp {
     });
 
     onPrivacyChange(() => {
-      this.kpi.syncPrivacyUi();
+      this.puppyEye.syncMaskState(true);
       this.ledger.refreshPrivacyState();
       if (this.lastOrder) {
         this.applyOrderView(this.lastOrder, this.lastAccountCurve, false);
       }
+    });
+
+    onThemeChange(() => {
+      this.pullLamp.syncThemeState();
+      this.chart.refreshActiveView();
     });
 
     document.addEventListener('click', () => closeAllPopconfirms());

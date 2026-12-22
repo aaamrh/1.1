@@ -3,33 +3,90 @@
   --dot-color: #D8D0C3;
   --ink: #1A1A1A;
   --ink-hover: #303030;
+  --border-ink: #1A1A1A;
+  --shadow-color: #1A1A1A;
   --paper: #FFFFFF;
   --paper-soft: #FAF7F2;
   --bar-bg: #EFEAE1;
+  --input-bg: #FFFFFF;
+  --disabled-bg: #F2EDE4;
+  --disabled-border: #DAD2C5;
+  --held-row-bg: #FFF9EC;
+  --held-tr-bg: #FAF6EE;
+  --row-hover-bg: #FAF6EE;
+  --pill-active-bg: #1A1A1A;
+  --pill-active-fg: #FFFFFF;
 
-  /* 经典温润五色点睛体系（低眩光、高协调度，阴影全部统一使用墨黑色） */
   --coral: #E5483B;
   --coral-soft: #FFF1EF;
+  --coral-border: #F4C4BE;
   --royal: #3559E0;
   --royal-hover: #2948C4;
   --royal-soft: #EEF2FD;
   --mint: #219B67;
   --mint-hover: #1A8356;
   --mint-soft: #E9F8F1;
+  --mint-border: #B9E7D3;
   --purple: #7356DF;
   --amber: #F2BC38;
   --amber-soft: #FFF8E5;
 
+  --status-ok-fg: #0F6944;
+  --status-buy-fg: #203EA8;
+  --status-warn-fg: #7C4D00;
+
   --muted: #625D56;
   --line-light: #EAE4DA;
   --border-w: 2px;
-  --shadow-md: 4px 4px 0px #1A1A1A;
-  --shadow-sm: 3px 3px 0px #1A1A1A;
+  --shadow-md: 4px 4px 0px var(--shadow-color);
+  --shadow-sm: 3px 3px 0px var(--shadow-color);
 
-  /* 恢复 Vibe 描边矢量定制鼠标样式（纯米白底配深墨描边，零刺眼蓝、零刺眼红） */
   --cursor-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 3 L4 19 L8.6 14.8 L11.8 21 L14.6 19.6 L11.4 13.5 L17.5 13.5 Z' fill='%23FFFDF9' stroke='%231A1A1A' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
   --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M9 2.5 C7.9 2.5 7 3.4 7 4.5 V12.2 L5.3 10.8 C4.4 10.1 3.1 10.2 2.4 11.1 C1.8 11.9 1.9 13 2.6 13.7 L8.1 19.3 C9.2 20.4 10.7 21 12.3 21 H16.5 C19.3 21 21.5 18.8 21.5 16 V10.5 C21.5 9.4 20.6 8.5 19.5 8.5 C19.1 8.5 18.7 8.6 18.4 8.8 C18.2 7.8 17.3 7 16.2 7 C15.7 7 15.3 7.2 14.9 7.4 C14.6 6.5 13.8 5.8 12.8 5.8 C12.1 5.8 11.4 6.1 11 6.7 V4.5 C11 3.4 10.1 2.5 9 2.5 Z' fill='%23FFFDF9' stroke='%231A1A1A' stroke-width='1.85' stroke-linejoin='round'/%3E%3C/svg%3E") 9 3, pointer;
   --cursor-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 4 H16 M12 4 V20 M8 20 H16' fill='none' stroke='%231A1A1A' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, text;
+}
+
+:root[data-theme="dark"] {
+  --bg-cream: #13161C;
+  --dot-color: #252A36;
+  --ink: #ECE7DF;
+  --ink-hover: #FFFFFF;
+  --border-ink: #3B4254;
+  --shadow-color: #080A0E;
+  --paper: #1C2029;
+  --paper-soft: #242936;
+  --bar-bg: #212633;
+  --input-bg: #161921;
+  --disabled-bg: #181C25;
+  --disabled-border: #2F3545;
+  --held-row-bg: rgba(242, 188, 56, 0.09);
+  --held-tr-bg: rgba(242, 188, 56, 0.06);
+  --row-hover-bg: #252B39;
+  --pill-active-bg: #ECE7DF;
+  --pill-active-fg: #14171F;
+
+  --coral: #F26B60;
+  --coral-soft: rgba(242, 107, 96, 0.14);
+  --coral-border: rgba(242, 107, 96, 0.35);
+  --royal: #5C80FA;
+  --royal-hover: #496EEB;
+  --royal-soft: rgba(92, 128, 250, 0.16);
+  --mint: #30C285;
+  --mint-hover: #26A972;
+  --mint-soft: rgba(48, 194, 133, 0.14);
+  --mint-border: rgba(48, 194, 133, 0.35);
+  --purple: #7E63EA;
+  --amber: #F2BC38;
+  --amber-soft: rgba(242, 188, 56, 0.16);
+
+  --status-ok-fg: #66E0AC;
+  --status-buy-fg: #99B2FF;
+  --status-warn-fg: #F7CD69;
+
+  --muted: #9B958C;
+  --line-light: #2B3140;
+
+  --cursor-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 4 H16 M12 4 V20 M8 20 H16' fill='none' stroke='%23ECE7DF' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, text;
 }
 
 ::selection {
@@ -61,6 +118,7 @@ body {
   color: var(--ink);
   line-height: 1.5;
   cursor: var(--cursor-default);
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 button,
@@ -113,6 +171,10 @@ button,
   border-radius: 999px;
 }
 
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #3A4152;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #9E9589;
 }
@@ -150,14 +212,14 @@ button,
 
 @media (min-width: 861px) {
   .hero-header {
-    padding-right: 250px;
+    padding-right: 305px;
   }
 }
 
 .eyebrow-pill {
   display: inline-block;
-  background: var(--ink);
-  color: #FFFFFF;
+  background: var(--pill-active-bg);
+  color: var(--pill-active-fg);
   font-size: 12px;
   font-weight: 800;
   padding: 3px 10px;
@@ -194,8 +256,8 @@ button,
   font-weight: 700;
   padding: 4px 12px;
   border-radius: 7px;
-  border: 1.5px solid var(--ink);
-  box-shadow: 2px 2px 0px var(--ink);
+  border: 1.5px solid var(--border-ink);
+  box-shadow: 2px 2px 0px var(--shadow-color);
   font-variant-numeric: tabular-nums;
 }
 

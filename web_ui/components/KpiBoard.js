@@ -8,7 +8,6 @@ import {
   pnlClass,
   setButtonBusy,
 } from '../utils/format.js';
-import { PuppyEye } from './PuppyEye.js';
 
 export class KpiBoard {
   constructor({
@@ -19,7 +18,6 @@ export class KpiBoard {
     onPlanSellWithdraw,
     onCompleteLockedWithdraw,
     onCancelLockedWithdraw,
-    onTogglePrivacy,
     onPrivacyNotice,
   }) {
     this.mount = mount;
@@ -29,7 +27,6 @@ export class KpiBoard {
     this.onPlanSellWithdraw = onPlanSellWithdraw;
     this.onCompleteLockedWithdraw = onCompleteLockedWithdraw;
     this.onCancelLockedWithdraw = onCancelLockedWithdraw;
-    this.onTogglePrivacy = onTogglePrivacy;
     this.onPrivacyNotice = onPrivacyNotice;
 
     this.currentNetInvested = 0;
@@ -45,10 +42,7 @@ export class KpiBoard {
       <div class="kpi-grid" id="kpiGridRoot">
         <div class="kpi-card" id="kpiAssetCard">
           <div class="kpi-label">
-            <span style="display:inline-flex; align-items:center;">
-              <span>总资产</span>
-              <span class="puppy-eye-mount" id="puppyEyeMount"></span>
-            </span>
+            <span>总资产</span>
             <span class="kpi-actions">
               <button type="button" class="kpi-act-btn act-in" id="openDepositPopBtn">+转入</button>
               <button type="button" class="kpi-act-btn act-out" id="openWithdrawPopBtn">−转出</button>
@@ -142,13 +136,6 @@ export class KpiBoard {
         </div>
       </div>
     `;
-
-    this.puppyEye = new PuppyEye({
-      mount: document.getElementById('puppyEyeMount'),
-      onToggle: () => {
-        if (this.onTogglePrivacy) this.onTogglePrivacy();
-      },
-    });
 
     document.getElementById('depositPopBox').addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('withdrawPopBox').addEventListener('click', ev => ev.stopPropagation());
@@ -254,11 +241,7 @@ export class KpiBoard {
     this.syncPrivacyUi();
   }
 
-  syncPrivacyUi() {
-    if (this.puppyEye) {
-      this.puppyEye.syncMaskState(true);
-    }
-  }
+  syncPrivacyUi() {}
 
   prepareWithdrawPop() {
     const freshView = document.getElementById('withdrawFreshView');
@@ -298,13 +281,13 @@ export class KpiBoard {
 
     const amt = Math.min(raw, maxFree);
     if (amt <= this.currentInvestableCash + 0.005) {
-      hintEl.style.color = '#0F6944';
+      hintEl.style.color = 'var(--status-ok-fg)';
       hintEl.textContent = `可投资金充足，无需卖出持仓`;
       gitRow.style.display = 'flex';
       btn.textContent = '确认已转出';
     } else {
       const shortfall = Math.max(0, amt - this.currentInvestableCash);
-      hintEl.style.color = '#7C4D00';
+      hintEl.style.color = 'var(--status-warn-fg)';
       hintEl.textContent = `超出可投资金 ${fmtExactMoney(this.currentInvestableCash)}，需减仓补足 ${fmtExactMoney(shortfall)}`;
       gitRow.style.display = 'none';
       btn.textContent = '生成减仓单（试算）';

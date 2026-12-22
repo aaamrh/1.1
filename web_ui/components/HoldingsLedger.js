@@ -55,7 +55,7 @@ export class HoldingsLedger {
                 <label for="cashInput">账上可用现金（元）</label>
                 <span id="cashFieldNote" style="font-size:11px; font-weight:700; color:var(--muted);">由转入 / 转出 / 分红同步</span>
               </div>
-              <input type="text" id="cashInput" value="0.00" disabled style="width:100%; font-family:inherit; font-variant-numeric:tabular-nums; padding:6px 8px; font-size:15px; font-weight:800; border:1.5px solid #DAD2C5; border-radius:8px; background:#F2EDE4; color:var(--muted); cursor:not-allowed;">
+              <input type="text" id="cashInput" class="readonly-cash-input" value="0.00" disabled>
             </div>
           </div>
 
@@ -134,7 +134,7 @@ export class HoldingsLedger {
   refreshCashNote() {
     const noteEl = document.getElementById('cashFieldNote');
     if (this.lockedCash > 0.01) {
-      noteEl.style.color = '#7C4D00';
+      noteEl.style.color = 'var(--status-warn-fg)';
       noteEl.textContent = `含待转出锁定 ${fmtExactMoney(this.lockedCash)}`;
     } else {
       noteEl.style.color = 'var(--muted)';
@@ -223,19 +223,11 @@ export class HoldingsLedger {
           inputEl.type = 'text';
           inputEl.disabled = true;
           inputEl.value = '****';
-          inputEl.style.width = '84px';
-          inputEl.style.padding = '6px 8px';
-          inputEl.style.fontSize = '15px';
-          inputEl.style.fontWeight = '800';
-          inputEl.style.borderRadius = '8px';
-          inputEl.style.border = '1.5px solid #DAD2C5';
-          inputEl.style.background = '#F2EDE4';
-          inputEl.style.color = 'var(--muted)';
-          inputEl.style.textAlign = 'right';
+          inputEl.classList.add('masked-share-input');
         } else {
           inputEl.type = 'number';
           inputEl.disabled = false;
-          inputEl.removeAttribute('style');
+          inputEl.classList.remove('masked-share-input');
           if (document.activeElement !== inputEl) {
             inputEl.value = sh;
           }

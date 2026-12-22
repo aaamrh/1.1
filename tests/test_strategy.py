@@ -178,6 +178,7 @@ class TestV10Strategy(unittest.TestCase):
                 "/static/app.js",
                 "/static/components/KpiBoard.js",
                 "/static/components/PuppyEye.js",
+                "/static/components/PullLamp.js",
                 "/static/components/ProfitChart.js",
                 "/static/components/HudBar.js",
                 "/static/styles/components.css",
