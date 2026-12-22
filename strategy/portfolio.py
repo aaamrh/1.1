@@ -591,7 +591,7 @@ def build_rebalance_order(
             quote_time=quote_time,
             version=cfg.version,
             status="EMPTY",
-            headline="请先在上方总资产卡片点【+转入】填入本金，或填写当前持有股数",
+            headline="暂无持仓与资金，请在上方【总资产】点 +转入",
             holdings_value=0.0,
             available_cash=0.0,
             added_capital=0.0,
@@ -629,10 +629,10 @@ def build_rebalance_order(
             after_shares = {s.code: 0 for s in specs}
             if holdings_val > 0.0:
                 status = "WITHDRAW_SELL"
-                headline = f"全额提取方案：请卖出全部持仓，交割后可转出全部自由资金（约 ¥{free_existing_total:,.2f}）"
+                headline = f"清仓取款：卖出全部持仓（约 ¥{free_existing_total:,.2f}）"
             else:
                 status = "WITHDRAW_CASH_ONLY"
-                headline = f"账上可投资金充足，无需买卖ETF，直接银证转账转出 ¥{withdraw_amt:,.2f} 即可"
+                headline = f"可投资金充足，直接银证转出 ¥{withdraw_amt:,.2f}"
         elif free_existing_cash >= withdraw_amt and trend_same:
             drift_w = sum(
                 abs((clean_h[s.code] * prices[s.code]) / investable_total_cap - target_w[s.code]) for s in specs
@@ -640,14 +640,14 @@ def build_rebalance_order(
             if drift_w < cfg.drift_tolerance:
                 after_shares = dict(clean_h)
                 status = "WITHDRAW_CASH_ONLY"
-                headline = f"账上可投资金（¥{free_existing_cash:,.2f}）足够覆盖本次取款，无需卖出任何ETF，直接银证转出 ¥{withdraw_amt:,.2f}"
+                headline = f"可投资金充足，无需卖股，直接银证转出 ¥{withdraw_amt:,.2f}"
             else:
                 usable_cap = max(0.0, investable_total_cap * (1.0 - fee_rate * 2.0))
                 for s in specs:
                     lots = int((usable_cap * target_w[s.code]) // (prices[s.code] * 100.0))
                     after_shares[s.code] = lots * 100
                 status = "WITHDRAW_SELL"
-                headline = f"取款并顺带调仓：按下方清单操作后，可银证转账取出 ¥{withdraw_amt:,.2f}"
+                headline = f"取款 ¥{withdraw_amt:,.2f} 并同步调仓"
         else:
             usable_cap = max(0.0, investable_total_cap * (1.0 - fee_rate * 2.0))
             for s in specs:
@@ -676,19 +676,16 @@ def build_rebalance_order(
 
             if after_shares == clean_h:
                 status = "WITHDRAW_CASH_ONLY"
-                headline = f"账上可投资金充足，无需卖出ETF，直接银证转账转出 ¥{withdraw_amt:,.2f}"
+                headline = f"可投资金充足，无需卖股，直接银证转出 ¥{withdraw_amt:,.2f}"
             else:
                 status = "WITHDRAW_SELL"
                 shortfall = max(0.0, withdraw_amt - free_existing_cash)
-                headline = (
-                    f"减仓取款规划：计划取款 ¥{withdraw_amt:,.2f}（当前可投资金 ¥{free_existing_cash:,.2f}，"
-                    f"需先按下方清单卖出减仓补足 ¥{shortfall:,.2f}）"
-                )
+                headline = f"减仓取款 ¥{withdraw_amt:,.2f}（需卖出补足 ¥{shortfall:,.2f}）"
     elif holdings_val == 0.0:
         if investable_total_cap <= 0.0:
             after_shares = {s.code: 0 for s in specs}
             status = "HOLD_NO_ACTION"
-            headline = f"当前全部现金（¥{locked_cash:,.2f}）均已锁定待银证转出，暂无可投资金买入"
+            headline = f"账上现金 ¥{locked_cash:,.2f} 已锁定待转出，暂无可投资金"
         else:
             usable_cap = investable_total_cap / (1.0 + fee_rate)
             for s in specs:
@@ -696,14 +693,14 @@ def build_rebalance_order(
                 after_shares[s.code] = lots * 100
             if sum(after_shares.values()) > 0:
                 status = "INITIAL_BUILD"
-                headline = "首次建仓：请按下方买入清单依次下单"
+                headline = "首次建仓，按清单整手买入"
             else:
                 status = "HOLD_NO_ACTION"
-                lock_tip = f"（另有 ¥{locked_cash:,.2f} 已锁定待转出）" if locked_cash > 0.01 else ""
-                headline = f"当前可投资金不足以买入1手（100股），暂不交易{lock_tip}"
+                lock_tip = f" · 已锁定 ¥{locked_cash:,.2f}" if locked_cash > 0.01 else ""
+                headline = f"可投资金不足 1 手，暂不交易{lock_tip}"
     else:
         used_topup_branch = False
-        lock_suffix = f"（已隔离待转出锁定资金 ¥{locked_cash:,.2f}，不计入买单）" if locked_cash > 0.01 else ""
+        lock_suffix = f" · 已锁定待转出 ¥{locked_cash:,.2f}" if locked_cash > 0.01 else ""
         if trend_same and investable_total_cap > 0.0:
             curr_drift = sum(
                 abs((clean_h[s.code] * prices[s.code]) / investable_total_cap - target_w[s.code]) for s in specs
@@ -722,7 +719,7 @@ def build_rebalance_order(
                 used_topup_branch = True
                 after_shares = dict(clean_h)
                 status = "HOLD_NO_ACTION"
-                headline = f"顺势品种未变且比例总差距仅 {curr_drift*100:.1f}%（未达10%门槛），本月无需任何买卖{lock_suffix}"
+                headline = f"顺势品种未变（差距 {curr_drift*100:.1f}% < 10%），本月无需买卖{lock_suffix}"
             else:
                 topup_sh = dict(clean_h)
                 rem_cash = investable_cash_pool / (1.0 + fee_rate)
@@ -752,10 +749,10 @@ def build_rebalance_order(
                     added_lots = sum((after_shares[s.code] - clean_h[s.code]) // 100 for s in specs)
                     if added_lots == 0:
                         status = "HOLD_NO_ACTION"
-                        headline = f"顺势品种未变且比例总差距仅 {drift_after*100:.1f}%（未达10%门槛），本月无需任何买卖{lock_suffix}"
+                        headline = f"顺势品种未变（差距 {drift_after*100:.1f}% < 10%），本月无需买卖{lock_suffix}"
                     else:
                         status = "CASH_TOPUP_ONLY"
-                        headline = f"顺势品种未变，原有持仓无需卖出，仅用可投资金（含分红/新转入本金）补充买入{lock_suffix}"
+                        headline = f"顺势品种未变，用可投资金补充买入{lock_suffix}"
 
         if not used_topup_branch:
             usable_cap = max(0.0, investable_total_cap * (1.0 - fee_rate * 2.0))
@@ -764,10 +761,10 @@ def build_rebalance_order(
                 after_shares[s.code] = lots * 100
             if after_shares == clean_h:
                 status = "HOLD_NO_ACTION"
-                headline = f"核算后整手股数无需变动，本月无需买卖{lock_suffix}"
+                headline = f"整手股数无变动，本月无需买卖{lock_suffix}"
             else:
                 status = "REBALANCE"
-                headline = f"触发持仓调整：请按【第一步先卖出 → 第二步再买入】顺序操作{lock_suffix}"
+                headline = f"触发调仓换股，按步骤先卖后买{lock_suffix}"
 
     sells: list[OrderAction] = []
     buys: list[OrderAction] = []

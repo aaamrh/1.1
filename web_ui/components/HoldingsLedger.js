@@ -35,33 +35,33 @@ export class HoldingsLedger {
             <span class="win-dot dot-y"></span>
             <span class="win-dot dot-g"></span>
           </div>
-          <span class="win-title">我的持仓股数与资金账本</span>
+          <span class="win-title">持仓与资金</span>
           <span class="win-spacer"></span>
         </div>
         <div class="win-body">
-          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在上方总资产卡片点【+转入】填入投入本金即可。</div>
+          <div class="hint-bar" id="savedStamp">首次建仓请在上方【总资产】点 +转入</div>
           <div id="holdingsInputs"></div>
 
           <div class="cash-single-box">
             <div class="cash-field">
               <div class="cash-field-head">
-                <label for="cashInput">账上当前可用现金（元）</label>
-                <span style="font-size:11px; font-weight:700; color:var(--muted);">转入或取款请用上方总资产卡片【+转入 / −转出】</span>
+                <label for="cashInput">账上可用现金（元）</label>
+                <span id="cashFieldNote" style="font-size:11px; font-weight:700; color:var(--muted);">由转入 / 转出 / 分红同步</span>
               </div>
-              <input type="number" id="cashInput" min="0" step="10" value="0">
-              <div class="cash-field-note" id="cashFieldNote">与券商可用资金保持一致；分红由系统按公告自动提醒入账</div>
+              <input type="number" id="cashInput" min="0" step="0.01" value="0" disabled>
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary-calc" id="planBtn">生成操作单（仅试算 · 未确认前不记录）</button>
+          <button type="button" class="btn btn-primary-calc" id="planBtn">生成操作单（仅试算）</button>
 
-          <div class="manual-sync-bar">
-            <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真操作完在右侧点确认</span>
-            <button type="button" class="btn btn-secondary" id="openManualSyncPopBtn">手动校准持仓并同步 Git</button>
+          <div class="manual-sync-bar" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary" id="openManualSyncPopBtn">校准持仓与现金</button>
 
             <div class="popconfirm" id="manualSavePopBox">
-              <div class="popconfirm-title">确认手动覆盖持仓并同步至 GitHub？</div>
-              <div class="popconfirm-desc" id="manualSaveSummary">将按左侧当前填写的股数与现金更新本地账本并推送远端。</div>
+              <div class="popconfirm-title">校准持仓与账上现金</div>
+              <div class="popconfirm-desc" id="manualSaveSummary" style="margin-bottom:6px;"></div>
+              <div style="font-size:11.5px; font-weight:800; color:var(--muted); margin-bottom:4px;">账上可用现金（元）：</div>
+              <input type="number" id="manualCashOverrideInput" min="0" step="0.01" style="width:100%; text-align:left;">
               <div class="popconfirm-actions">
                 <button type="button" class="btn-mini btn-mini-cancel" id="cancelManualSyncBtn">取消</button>
                 <button type="button" class="btn-mini btn-mini-ok" id="confirmManualSyncBtn">确定同步</button>
@@ -72,14 +72,10 @@ export class HoldingsLedger {
       </div>
     `;
 
-    document.getElementById('cashInput').addEventListener('input', () => {
-      this.refreshCashNote();
-      this.onFormEdited();
-    });
     document.getElementById('planBtn').addEventListener('click', async () => {
       if (!this.onComputePlan) return;
       const btn = document.getElementById('planBtn');
-      setButtonBusy(btn, true, '正在核算操作单...');
+      setButtonBusy(btn, true, '核算中...');
       await this.onComputePlan(true);
       setButtonBusy(btn, false);
     });
@@ -92,17 +88,20 @@ export class HoldingsLedger {
         .filter(sp => curr.holdings[sp.code] > 0)
         .map(sp => `${sp.code} ${curr.holdings[sp.code]}股`);
       const desc = heldParts.length > 0
-        ? `即将保存：${heldParts.join('、')}，账上可用现金 ¥${curr.available_cash.toFixed(2)}。`
-        : `即将保存为空仓状态，账上可用现金 ¥${curr.available_cash.toFixed(2)}。`;
+        ? `当前股数：${heldParts.join('、')}`
+        : `当前股数：空仓`;
       document.getElementById('manualSaveSummary').textContent = desc;
+      document.getElementById('manualCashOverrideInput').value = curr.available_cash.toFixed(2);
       openPopconfirmById('manualSavePopBox');
     });
     document.getElementById('cancelManualSyncBtn').addEventListener('click', () => closeAllPopconfirms());
     document.getElementById('confirmManualSyncBtn').addEventListener('click', async () => {
       if (!this.onConfirmManualSave) return;
+      const cashOverrideRaw = parseFloat(document.getElementById('manualCashOverrideInput').value || '0');
+      const cleanOverrideCash = isNaN(cashOverrideRaw) || cashOverrideRaw < 0 ? 0 : cashOverrideRaw;
       const btn = document.getElementById('confirmManualSyncBtn');
       setButtonBusy(btn, true, '同步中...');
-      await this.onConfirmManualSave();
+      await this.onConfirmManualSave(cleanOverrideCash);
       setButtonBusy(btn, false);
     });
   }
@@ -113,22 +112,18 @@ export class HoldingsLedger {
 
   setCashInputs(availableCash, lockedCash = 0) {
     this.lockedCash = Math.max(0, Number(lockedCash) || 0);
-    document.getElementById('cashInput').value = availableCash;
+    document.getElementById('cashInput').value = Number(availableCash || 0).toFixed(2);
     this.refreshCashNote();
   }
 
   refreshCashNote() {
     const noteEl = document.getElementById('cashFieldNote');
-    const raw = parseFloat(document.getElementById('cashInput').value || '0');
-    const cashVal = isNaN(raw) || raw < 0 ? 0 : raw;
     if (this.lockedCash > 0.01) {
-      const freeVal = Math.max(0, cashVal - this.lockedCash);
       noteEl.style.color = '#7C4D00';
-      noteEl.textContent =
-        `其中 ¥${this.lockedCash.toFixed(2)} 已锁定待银证转出（不参与买股计算），当前可投资金 ¥${freeVal.toFixed(2)}`;
+      noteEl.textContent = `含待转出锁定 ¥${this.lockedCash.toFixed(2)}`;
     } else {
       noteEl.style.color = 'var(--muted)';
-      noteEl.textContent = '与券商可用资金保持一致；分红由系统按公告自动提醒入账';
+      noteEl.textContent = '由转入 / 转出 / 分红同步';
     }
   }
 
@@ -156,7 +151,7 @@ export class HoldingsLedger {
             <div class="etf-sub-line">
               <span id="price_${sp.code}">¥0.000</span>
               <span id="chg_${sp.code}" style="margin-left:4px;">0.00%</span>
-              <span style="margin-left:5px;">· <span id="lots_${sp.code}">0</span> 手 (市值 <span id="mval_${sp.code}">¥0</span>)</span>
+              <span style="margin-left:5px;">· <span id="lots_${sp.code}">0</span> 手 (<span id="mval_${sp.code}">¥0</span>)</span>
             </div>
           </div>
           <div class="stepper-group">

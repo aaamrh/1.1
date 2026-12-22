@@ -39,7 +39,7 @@ export class KpiBoard {
       <div class="kpi-grid" id="kpiGridRoot">
         <div class="kpi-card" id="kpiAssetCard">
           <div class="kpi-label">
-            <span>账户当前总资产</span>
+            <span>总资产</span>
             <span class="kpi-actions">
               <button type="button" class="kpi-act-btn act-in" id="openDepositPopBtn">+转入</button>
               <button type="button" class="kpi-act-btn act-out" id="openWithdrawPopBtn">−转出</button>
@@ -48,44 +48,44 @@ export class KpiBoard {
           <div class="kpi-value" id="kpiTotalAssets">¥0.00</div>
           <div class="kpi-sub">
             持仓 <span id="kpiHoldVal">¥0.00</span> · 可投资金 <span id="kpiCashVal">¥0.00</span>
-            <span id="kpiLockedWrap" style="display:none;"> · <span class="locked-cash-tag" id="kpiLockedVal">待转出锁定 ¥0.00</span></span>
+            <span id="kpiLockedWrap" style="display:none;"> · <span class="locked-cash-tag" id="kpiLockedVal">锁定 ¥0.00</span></span>
           </div>
 
-          <div class="popconfirm pop-top-left" id="depositPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:332px;">
-            <div class="popconfirm-title">银证转入资金（银行卡 → 证券账户）</div>
-            <div class="popconfirm-desc" id="depositPopDesc">转入金额将直接累加至账上可投资金与累计净投入本金：</div>
-            <input type="number" id="depositAmtInput" min="0.01" step="100" placeholder="输入转入金额（元）" style="width:100%; text-align:left; margin-bottom:8px;">
+          <div class="popconfirm pop-top-left" id="depositPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:308px;">
+            <div class="popconfirm-title">银证转入</div>
+            <div class="popconfirm-desc" id="depositPopDesc">累加至可投资金与累计净本金</div>
+            <input type="number" id="depositAmtInput" min="0.01" step="100" placeholder="转入金额（元）" style="width:100%; text-align:left; margin-bottom:8px;">
             <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
               <input type="checkbox" id="depositPushGitChk" checked style="accent-color:var(--royal);">
-              <span>同时 git commit & push 同步至远程仓库</span>
+              <span>同步推送 Git</span>
             </label>
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="cancelDepositPopBtn">取消</button>
-              <button type="button" class="btn-mini btn-mini-ok" id="okDepositPopBtn">确定转入入账</button>
+              <button type="button" class="btn-mini btn-mini-ok" id="okDepositPopBtn">确定转入</button>
             </div>
           </div>
 
-          <div class="popconfirm pop-top-left" id="withdrawPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:342px;">
+          <div class="popconfirm pop-top-left" id="withdrawPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:318px;">
             <div id="withdrawFreshView">
-              <div class="popconfirm-title">银证转出 / 取款（证券账户 → 银行卡）</div>
-              <input type="number" id="withdrawAmtInput" min="0.01" step="100" placeholder="输入计划取款金额（元）" style="width:100%; text-align:left; margin-bottom:7px;">
+              <div class="popconfirm-title">银证转出</div>
+              <input type="number" id="withdrawAmtInput" min="0.01" step="100" placeholder="取款金额（元）" style="width:100%; text-align:left; margin-bottom:7px;">
               <div class="popconfirm-desc" id="withdrawModeHint" style="margin-bottom:8px;"></div>
               <label id="directWithdrawGitRow" style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
                 <input type="checkbox" id="withdrawPushGitChk" checked style="accent-color:var(--royal);">
-                <span>同时 git commit & push 同步至远程仓库</span>
+                <span>同步推送 Git</span>
               </label>
               <div class="popconfirm-actions">
                 <button type="button" class="btn-mini btn-mini-cancel" id="cancelWithdrawPopBtn">取消</button>
-                <button type="button" class="btn-mini btn-mini-ok" id="confirmWithdrawActionBtn">生成减仓取款单</button>
+                <button type="button" class="btn-mini btn-mini-ok" id="confirmWithdrawActionBtn">下一步</button>
               </div>
             </div>
 
             <div id="withdrawLockedView" style="display:none;">
-              <div class="popconfirm-title" id="lockedPopTitle">待完成银证转出</div>
+              <div class="popconfirm-title" id="lockedPopTitle">T+1 银证转出销账</div>
               <div class="popconfirm-desc" id="lockedPopDesc"></div>
               <input type="number" id="kpiAfterLockedCashInput" min="0" step="0.01" style="width:100%; text-align:left; margin-bottom:8px;">
               <div class="popconfirm-actions" style="justify-content:space-between;">
-                <button type="button" class="btn-mini btn-mini-cancel" id="kpiReleaseLockBtn">取消锁定计划</button>
+                <button type="button" class="btn-mini btn-mini-cancel" id="kpiReleaseLockBtn">取消锁定</button>
                 <div style="display:flex; gap:6px;">
                   <button type="button" class="btn-mini btn-mini-cancel" id="closeLockedPopBtn">关闭</button>
                   <button type="button" class="btn-mini btn-mini-ok" id="kpiFinishLockBtn">确认已转出</button>
@@ -97,39 +97,39 @@ export class KpiBoard {
 
         <div class="kpi-card" id="kpiBaseCard">
           <div class="kpi-label">
-            <span>累计净投入本金</span>
-            <button type="button" class="tiny-link" id="openBasePopBtn">校准本金</button>
+            <span>累计净本金</span>
+            <button type="button" class="tiny-link" id="openBasePopBtn">校准</button>
           </div>
           <div class="kpi-value" id="kpiNetInvested">¥0.00</div>
-          <div class="kpi-sub">转入累加 · 取款扣减 · 分红归入收益</div>
+          <div class="kpi-sub">转入累加 · 取款扣减</div>
 
-          <div class="popconfirm pop-top-left" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
-            <div class="popconfirm-title">校准历史累计净投入本金（元）</div>
-            <div class="popconfirm-desc">等于历史累计转入本金减去累计取款总额，不影响持仓股数与现金。</div>
+          <div class="popconfirm pop-top-left" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:286px;">
+            <div class="popconfirm-title">校准累计净本金（元）</div>
+            <div class="popconfirm-desc">历史累计转入减去累计取款</div>
             <input type="number" id="overrideInvestedInput" step="100" style="width:100%; text-align:left;">
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="cancelBasePopBtn">取消</button>
-              <button type="button" class="btn-mini btn-mini-ok" id="okBasePopBtn">确定保存</button>
+              <button type="button" class="btn-mini btn-mini-ok" id="okBasePopBtn">保存</button>
             </div>
           </div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span>累计净收益 / 亏损</span>
+            <span>累计净收益</span>
             <span class="num" id="kpiTotalPctBadge">0.00%</span>
           </div>
           <div class="kpi-value pnl-flat" id="kpiTotalPnl">¥0.00</div>
-          <div class="kpi-sub" id="kpiSinceLast">较上次保存变动：¥0.00</div>
+          <div class="kpi-sub" id="kpiSinceLast">较上次 ¥0.00</div>
         </div>
 
         <div class="kpi-card">
           <div class="kpi-label">
-            <span>今日盘中浮动盈亏</span>
+            <span>今日浮动盈亏</span>
             <span class="num" id="kpiTodayPctBadge">0.00%</span>
           </div>
           <div class="kpi-value pnl-flat" id="kpiTodayPnl">¥0.00</div>
-          <div class="kpi-sub">对比昨日收盘市值涨跌</div>
+          <div class="kpi-sub">对比昨日收盘</div>
         </div>
       </div>
     `;
@@ -142,7 +142,7 @@ export class KpiBoard {
       ev.stopPropagation();
       document.getElementById('depositAmtInput').value = '';
       document.getElementById('depositPopDesc').textContent =
-        `转入后直接归入可投资金（当前 ${fmtExactMoney(this.currentInvestableCash)}）并同步增加累计净本金：`;
+        `当前可投资金 ${fmtExactMoney(this.currentInvestableCash)}，转入后同步累加净本金`;
       openPopconfirmById('depositPopBox');
     });
     document.getElementById('cancelDepositPopBtn').addEventListener('click', () => closeAllPopconfirms());
@@ -217,7 +217,7 @@ export class KpiBoard {
       const val = parseFloat(document.getElementById('overrideInvestedInput').value || '0');
       const cleanVal = isNaN(val) ? 0 : val;
       if (this.onConfirmBaseInvested) {
-        setButtonBusy(btn, true, '同步中...');
+        setButtonBusy(btn, true, '保存中...');
         await this.onConfirmBaseInvested(cleanVal);
         setButtonBusy(btn, false);
       }
@@ -232,9 +232,9 @@ export class KpiBoard {
       lockedView.style.display = 'block';
       const afterCash = Math.max(0, this.currentCashTotal - this.currentLockedCash);
       document.getElementById('lockedPopTitle').textContent =
-        `待完成银证转出：${fmtExactMoney(this.currentLockedCash)}`;
+        `待转出：${fmtExactMoney(this.currentLockedCash)}`;
       document.getElementById('lockedPopDesc').textContent =
-        `该笔资金已从可投资金中隔离锁定（账上总现金 ${fmtExactMoney(this.currentCashTotal)}）。在券商APP转回银行卡后，核对剩余现金并确认销账：`;
+        `转出后账上剩余现金（元）：`;
       document.getElementById('kpiAfterLockedCashInput').value = afterCash.toFixed(2);
     } else {
       lockedView.style.display = 'none';
@@ -254,7 +254,7 @@ export class KpiBoard {
     if (isNaN(raw) || raw <= 0) {
       hintEl.style.color = 'var(--muted)';
       hintEl.textContent =
-        `当前可投资金 ${fmtExactMoney(this.currentInvestableCash)}，可提取上限 ${fmtExactMoney(maxFree)}。`;
+        `可投资金 ${fmtExactMoney(this.currentInvestableCash)} · 可取上限 ${fmtExactMoney(maxFree)}`;
       gitRow.style.display = 'none';
       btn.textContent = '下一步';
       return;
@@ -263,22 +263,19 @@ export class KpiBoard {
     const amt = Math.min(raw, maxFree);
     if (amt <= this.currentInvestableCash + 0.005) {
       hintEl.style.color = '#0F6944';
-      hintEl.textContent =
-        `可投资金充足（${fmtExactMoney(this.currentInvestableCash)}），无需卖出持仓。在券商银证转出后点确认，直接扣减可投资金与累计净本金。`;
+      hintEl.textContent = `可投资金充足，无需卖出持仓`;
       gitRow.style.display = 'flex';
-      btn.textContent = '已转出回银行卡，确认扣减';
+      btn.textContent = '确认已转出';
     } else {
       const shortfall = Math.max(0, amt - this.currentInvestableCash);
       hintEl.style.color = '#7C4D00';
-      hintEl.textContent =
-        `超出可投资金 ${fmtExactMoney(this.currentInvestableCash)}，需减仓补足 ${fmtExactMoney(shortfall)}。点击下方在右侧生成减仓单（卖后确认自动锁定该笔待取款，不重算入买单）。`;
+      hintEl.textContent = `超出可投资金 ${fmtExactMoney(this.currentInvestableCash)}，需减仓补足 ${fmtExactMoney(shortfall)}`;
       gitRow.style.display = 'none';
-      btn.textContent = '生成减仓取款单（试算）';
+      btn.textContent = '生成减仓单（试算）';
     }
   }
 
   update(pnl, actualAvailableCash = null, trialWithdrawAmt = 0) {
-    // 试算减仓单尚未成交前，左上角看板保持展示当前证券账户的现有总资产、可投资金与净本金
     const restoreOffset = trialWithdrawAmt > 0 ? trialWithdrawAmt : 0;
     const dispHold = pnl.holdings_value || 0;
     const dispLocked = pnl.locked_cash || 0;
@@ -304,7 +301,7 @@ export class KpiBoard {
     const lockedVal = document.getElementById('kpiLockedVal');
     if (dispLocked > 0.01) {
       lockedWrap.style.display = 'inline';
-      lockedVal.textContent = `待转出锁定 ${fmtExactMoney(dispLocked)}`;
+      lockedVal.textContent = `锁定 ${fmtExactMoney(dispLocked)}`;
     } else {
       lockedWrap.style.display = 'none';
     }
@@ -318,7 +315,7 @@ export class KpiBoard {
     animateNumber(totPctEl, pnl.total_pnl_pct, v => fmtPct(v, true));
 
     document.getElementById('kpiSinceLast').textContent =
-      `较上次保存变动：${fmtExactMoney(pnl.since_last_pnl, true)}`;
+      `较上次 ${fmtExactMoney(pnl.since_last_pnl, true)}`;
 
     const dayEl = document.getElementById('kpiTodayPnl');
     dayEl.className = 'kpi-value ' + pnlClass(pnl.today_pnl);

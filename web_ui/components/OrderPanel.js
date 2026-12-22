@@ -7,6 +7,30 @@ import {
   setButtonBusy,
 } from '../utils/format.js';
 
+const CHECK_ICON_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+function renderFlowStepperHtml(steps, animCls = '') {
+  if (!steps || steps.length < 2) return '';
+  const parts = [];
+  steps.forEach((st, idx) => {
+    const stateCls = st.state === 'done' ? 'is-done' : (st.state === 'active' ? 'is-active' : 'is-todo');
+    const badgeContent = st.state === 'done' ? CHECK_ICON_SVG : String(idx + 1);
+    const subHtml = st.sub ? `<span class="fstep-sub">${st.sub}</span>` : '';
+    parts.push(`
+      <div class="fstep-node ${stateCls}">
+        <span class="fstep-badge">${badgeContent}</span>
+        <span class="fstep-label">${st.label}</span>
+        ${subHtml}
+      </div>
+    `);
+    if (idx < steps.length - 1) {
+      const lineCls = st.state === 'done' ? 'fstep-line is-done' : 'fstep-line';
+      parts.push(`<span class="${lineCls}"></span>`);
+    }
+  });
+  return `<div class="flow-stepper${animCls}">${parts.join('')}</div>`;
+}
+
 export class OrderPanel {
   constructor({
     mount,
@@ -37,11 +61,11 @@ export class OrderPanel {
             <span class="win-dot dot-y"></span>
             <span class="win-dot dot-g"></span>
           </div>
-          <span class="win-title">本月执行结论与分步操作单（信号基准日：<span id="asOfDate">--</span>）</span>
+          <span class="win-title">执行操作单（基准日：<span id="asOfDate">--</span>）</span>
           <span class="win-spacer"></span>
         </div>
         <div class="win-body" id="planResultBox">
-          <div class="hint-bar">正在核算当前最优买卖方案...</div>
+          <div class="hint-bar">正在核算...</div>
         </div>
       </div>
     `;
@@ -63,7 +87,6 @@ export class OrderPanel {
 
     let html = '';
 
-    // 1) 官方公告精确核算出的待入账现金分红提醒（绝不靠现金余额差值猜测）
     pendingDivs.forEach((dv, idx) => {
       const popId = `divClaimPop_${idx}`;
       html += `
@@ -71,66 +94,67 @@ export class OrderPanel {
           <div class="pending-withdraw-head">
             <div>
               <div class="pending-withdraw-title" style="color:#0F6944;">
-                检测到官方现金分红发放：${dv.code} ${dv.name} +${fmtExactMoney(dv.amount)}
+                现金分红到账：${dv.code} ${dv.name} +${fmtExactMoney(dv.amount)}
               </div>
               <div class="pending-withdraw-sub">
-                权益登记日 ${dv.record_date} 持有 ${dv.shares} 股 × 每股派现 ¥${dv.per_share_cash.toFixed(4)}（发放日 ${dv.pay_date}）。确认后自动累加至可用现金并记入分红台账。
+                登记 ${dv.shares} 股 × ¥${dv.per_share_cash.toFixed(4)}（发放日 ${dv.pay_date}）
               </div>
             </div>
-            <button type="button" class="btn btn-mint" data-open-div-pop="${popId}" style="padding:6px 13px; font-size:12.5px;">确认分红入账</button>
+            <button type="button" class="btn btn-mint" data-open-div-pop="${popId}" style="padding:6px 13px; font-size:12.5px;">确认入账</button>
           </div>
 
           <div class="popconfirm" id="${popId}">
-            <div class="popconfirm-title">确认该笔官方分红已到券商可用资金？</div>
+            <div class="popconfirm-title">确认分红已到券商可用资金？</div>
             <div class="popconfirm-desc">
-              确认后账上可用现金将由 ${fmtExactMoney(savedCash)} 自动增加至 ${fmtExactMoney(savedCash + dv.amount)}，累计净投入本金保持不变。
+              可用现金增至 ${fmtExactMoney(savedCash + dv.amount)}，净本金不变
             </div>
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" data-close-div-pop>取消</button>
-              <button type="button" class="btn-mini btn-mini-ok" data-confirm-div-idx="${idx}">确定入账并同步</button>
+              <button type="button" class="btn-mini btn-mini-ok" data-confirm-div-idx="${idx}">确定入账</button>
             </div>
           </div>
         </div>
       `;
     });
 
-    // 2) T+1 待完成取款第二步（严格校验：银证转出金额绝不可超出账上当前可用现金）
     if (pendingW > 0.01) {
       const cashShort = pendingW > savedCash + 0.01;
       const afterTransferCash = Math.max(0, savedCash - pendingW);
+      const pendingStepper = renderFlowStepperHtml([
+        { label: 'T日 卖出减仓', sub: `已锁定 ${fmtExactMoney(pendingW)}`, state: 'done' },
+        { label: 'T+1 银证转出', sub: '转卡后销账', state: 'active' },
+      ]);
       html += `
         <div class="pending-withdraw-card${e0}">
-          <div class="pending-withdraw-head">
-            <div>
-              <div class="pending-withdraw-title">待完成取款第二步（T+1 从可用现金转出）：${fmtExactMoney(pendingW)}</div>
-              <div class="pending-withdraw-sub">
-                ${cashShort
-                  ? `警告：当前账上可用现金（${fmtExactMoney(savedCash)}）小于待转出金额（${fmtExactMoney(pendingW)}），说明可用现金尚未核对一致或尚未完成减仓卖出！`
-                  : `当前账上可用现金 ${fmtExactMoney(savedCash)} 充足，请在券商APP银证转出 ${fmtExactMoney(pendingW)} 后点击右侧确认销账（转后剩余现金 ${fmtExactMoney(afterTransferCash)}）。`}
-              </div>
+          ${pendingStepper.replace('margin-top: 10px;', '')}
+          <div class="pending-withdraw-head" style="margin-top:10px;">
+            <div class="pending-withdraw-sub" style="margin-top:0;">
+              ${cashShort
+                ? `可用现金 ${fmtExactMoney(savedCash)} 小于待转出 ${fmtExactMoney(pendingW)}，请先核对现金`
+                : `待银证转出 <strong>${fmtExactMoney(pendingW)}</strong> · 转后留存 ${fmtExactMoney(afterTransferCash)}`}
             </div>
             <div class="withdraw-btn-group">
-              <button type="button" class="btn btn-secondary" id="openCancelPendingPopBtn">取消取款计划</button>
-              <button type="button" class="btn btn-mint" id="openFinishPendingPopBtn" style="padding:7px 14px; font-size:13px;">已完成银证转出</button>
+              <button type="button" class="btn btn-secondary" id="openCancelPendingPopBtn">取消锁定</button>
+              <button type="button" class="btn btn-mint" id="openFinishPendingPopBtn" style="padding:6px 13px; font-size:12.5px;">确认已转出</button>
             </div>
           </div>
 
           <div class="popconfirm" id="finishPendingPopBox">
-            <div class="popconfirm-title">确认已从可用现金转出 ${fmtExactMoney(pendingW)}？</div>
-            <div class="popconfirm-desc">转出金额必须小于等于账上当前可用现金（${fmtExactMoney(savedCash)}）。转出后剩余现金（元）：</div>
+            <div class="popconfirm-title">确认已转出 ${fmtExactMoney(pendingW)}？</div>
+            <div class="popconfirm-desc">转后账上剩余现金（元）：</div>
             <input type="number" id="afterPendingCashInput" min="0" step="0.01" value="${afterTransferCash.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
             <div class="popconfirm-actions">
-              <button type="button" class="btn-mini btn-mini-cancel" id="closeFinishPendingBtn">返回</button>
-              <button type="button" class="btn-mini btn-mini-ok" id="confirmFinishPendingBtn" ${cashShort ? 'disabled title="可用现金不足，请先核对左侧可用现金"' : ''}>确定销账并同步</button>
+              <button type="button" class="btn-mini btn-mini-cancel" id="closeFinishPendingBtn">取消</button>
+              <button type="button" class="btn-mini btn-mini-ok" id="confirmFinishPendingBtn" ${cashShort ? 'disabled' : ''}>确定销账</button>
             </div>
           </div>
 
           <div class="popconfirm" id="cancelPendingPopBox">
-            <div class="popconfirm-title">取消这笔待取款计划？</div>
-            <div class="popconfirm-desc">取消后资金继续保留在证券账户可用现金中，累计净本金保持不变。</div>
+            <div class="popconfirm-title">取消待取款锁定？</div>
+            <div class="popconfirm-desc">资金释放回可投资金，净本金不变</div>
             <div class="popconfirm-actions">
               <button type="button" class="btn-mini btn-mini-cancel" id="closeCancelPendingBtn">返回</button>
-              <button type="button" class="btn-mini btn-mini-ok" id="confirmCancelPendingBtn">确定取消计划</button>
+              <button type="button" class="btn-mini btn-mini-ok" id="confirmCancelPendingBtn">确定取消</button>
             </div>
           </div>
         </div>
@@ -140,12 +164,6 @@ export class OrderPanel {
     if (order.status === 'EMPTY') {
       html += `<div class="status-banner status-warn${e0}">${order.headline}</div>`;
       box.innerHTML = html;
-      const exitBtn = document.getElementById('exitWithdrawTrialBtn');
-      if (exitBtn) {
-        exitBtn.addEventListener('click', () => {
-          if (this.onExitWithdrawTrial) this.onExitWithdrawTrial();
-        });
-      }
       this.bindPendingEvents(portfolioState, pendingW, savedCash);
       this.bindDividendEvents(pendingDivs);
       return;
@@ -157,79 +175,84 @@ export class OrderPanel {
 
     html += `<div class="status-banner ${bCls}${e0}">${order.headline}</div>`;
 
-    // 当计划取款金额大于现有可投资金时，直观展示三项资金构成与各持仓减仓分配规则
+    const hasSells = Boolean(order.sells && order.sells.length > 0);
+    const hasBuys = Boolean(order.buys && order.buys.length > 0);
+    const hasStop = Boolean(order.stop_alert_code && order.stop_alert_price);
+
     if (order.status === 'WITHDRAW_SELL') {
+      const wSteps = [{ label: 'T日 卖出减仓', sub: '锁定待转资金', state: 'active' }];
+      if (hasBuys) {
+        wSteps.push({ label: '换仓买入', sub: '留存配比', state: 'active' });
+      }
+      wSteps.push({ label: 'T+1 银证转出', sub: '扣减现金与本金', state: 'todo' });
+      html += renderFlowStepperHtml(wSteps, e1);
+
       const wAmt = Math.abs(order.added_capital);
       const freeCash = order.investable_cash !== undefined ? order.investable_cash : order.available_cash;
       const shortfall = Math.max(0, wAmt - freeCash);
       html += `
         <div class="withdraw-plan-strip${e1}">
           <div>
-            <div class="wp-cell-label">1. 计划取款总额</div>
+            <div class="wp-cell-label">计划取款</div>
             <div class="wp-cell-val">${fmtExactMoney(wAmt)}</div>
           </div>
           <div>
-            <div class="wp-cell-label">2. 先用账上可投资金</div>
+            <div class="wp-cell-label">动用可投资金</div>
             <div class="wp-cell-val">${fmtExactMoney(freeCash)}</div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <div>
-              <div class="wp-cell-label">3. 需减仓卖出补足缺口</div>
+              <div class="wp-cell-label">需减仓补足</div>
               <div class="wp-cell-val pnl-up">${fmtExactMoney(shortfall)}</div>
             </div>
             <button type="button" class="btn btn-secondary" id="exitWithdrawTrialBtn">退出试算</button>
           </div>
         </div>
       `;
+    } else {
+      const normalSteps = [];
+      if (hasSells) normalSteps.push({ label: '卖出释放资金', state: 'active' });
+      if (hasBuys) normalSteps.push({ label: '整手委托买入', state: 'active' });
+      if (hasStop) normalSteps.push({ label: '设置到价提醒', state: 'todo' });
+      if (normalSteps.length >= 2) {
+        html += renderFlowStepperHtml(normalSteps, e1);
+      }
     }
 
-    if (order.sells && order.sells.length > 0) {
-      const sellHead = order.status === 'WITHDRAW_SELL'
-        ? '第一步（按留存目标比例减仓）· 各持仓分别卖出股数清单'
-        : '第一步 · 先卖出释放资金';
+    if (hasSells) {
       const rowMap = {};
       (order.rows || []).forEach(r => { rowMap[r.code] = r; });
 
-      html += `<div class="step-card step-sell${e1}"><div class="step-head">${sellHead}</div>`;
+      html += `<div class="step-card step-sell${e1}"><div class="step-head">卖出清单</div>`;
       order.sells.forEach(s => {
         const rInfo = rowMap[s.code];
-        const keepNote = rInfo
-          ? `（原 ${rInfo.current_shares} 股 → 卖后留 ${rInfo.after_shares} 股，维持 ${(rInfo.target_weight * 100).toFixed(0)}% 目标配比）`
-          : '';
+        const keepNote = rInfo ? `· 卖后留 ${rInfo.after_shares} 股` : '';
         html += `<div class="action-item">
-          <span>${renderCopyCodeHtml(s.code)} ${s.name} <small style="color:var(--muted);">参考价 ¥${s.latest_price.toFixed(3)} ${keepNote}</small></span>
-          <span class="action-qty pnl-up">卖出 ${s.shares} 股（${s.lots} 手 · 变现约 ${fmtExactMoney(s.estimated_amount)}）</span>
+          <span>${renderCopyCodeHtml(s.code)} ${s.name} <small style="color:var(--muted);">¥${s.latest_price.toFixed(3)} ${keepNote}</small></span>
+          <span class="action-qty pnl-up">卖出 ${s.shares} 股（${s.lots} 手 · 约 ${fmtMoney(s.estimated_amount)}）</span>
         </div>`;
       });
-      if (order.status === 'WITHDRAW_SELL') {
-        html += `<div style="font-size:12px; font-weight:700; color:var(--muted); margin-top:6px;">
-          闭环流程：① 今日按上方清单卖出后点【第一步：确认已卖出减仓】，回笼资金自动进入“待转出锁定”（生成操作单不会把该笔待取款重算入买单）；② 下一交易日（T+1）在券商银证转出后点确认销账。
-        </div>`;
-      }
       html += `</div>`;
     }
 
-    if (order.buys && order.buys.length > 0) {
-      const headText = (order.sells && order.sells.length > 0)
-        ? '第二步 · 再用可用资金买入'
-        : '买入清单 · 在手机股票APP按整手委托';
-      html += `<div class="step-card step-buy${e2}"><div class="step-head">${headText}</div>`;
+    if (hasBuys) {
+      html += `<div class="step-card step-buy${e2}"><div class="step-head">买入清单</div>`;
       order.buys.forEach(b => {
         html += `<div class="action-item">
-          <span>${renderCopyCodeHtml(b.code)} ${b.name} <small style="color:var(--muted);">参考价 ¥${b.latest_price.toFixed(3)}</small></span>
+          <span>${renderCopyCodeHtml(b.code)} ${b.name} <small style="color:var(--muted);">¥${b.latest_price.toFixed(3)}</small></span>
           <span class="action-qty" style="color:var(--royal);">买入 ${b.shares} 股（${b.lots} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;
     }
 
-    if (order.stop_alert_code && order.stop_alert_price) {
+    if (hasStop) {
       html += `<div class="step-card step-alert${e2}">
-        <div class="step-head">第三步 · 手机APP到价提醒</div>
-        <div style="font-size:13.5px; font-weight:700;">
-          请为 ${renderCopyCodeHtml(order.stop_alert_code)} <strong>${order.stop_alert_name}</strong> 设置跌破提醒：
-          <strong style="color:var(--coral); font-size:15.5px;">¥${order.stop_alert_price.toFixed(3)}</strong>。
-          若月中某交易日下午 14:55 确认价格仍低于该数值，当日 15:05 收盘后打开本页面执行更换。
+        <div class="step-head">到价提醒</div>
+        <div style="font-size:13px; font-weight:700;">
+          ${renderCopyCodeHtml(order.stop_alert_code)} <strong>${order.stop_alert_name}</strong> 跌破提醒价：
+          <strong style="color:var(--coral); font-size:15px;">¥${order.stop_alert_price.toFixed(3)}</strong>
+          <span style="color:var(--muted); font-size:12px;">（14:55 跌破则次日换仓）</span>
         </div>
       </div>`;
     }
@@ -240,42 +263,43 @@ export class OrderPanel {
       const currentNetBase = (portfolioState && (portfolioState.updated_at !== '' || portfolioState.net_invested_capital !== 0))
         ? portfolioState.net_invested_capital
         : (order.projected_net_invested + withdrawMag);
+      const leftFreeCash = Math.max(0, order.projected_cash - (order.locked_cash || 0));
 
       html += `
       <div class="commit-footer${e3}">
         <div style="font-size:12.5px; font-weight:700;">
-          卖后锁定待转出 <strong>${fmtExactMoney(withdrawMag)}</strong>，剩余可投资金约 <strong>${fmtExactMoney(Math.max(0, order.projected_cash - (order.locked_cash || 0)))}</strong>
+          锁定待转出 <strong>${fmtExactMoney(withdrawMag)}</strong> · 留存可投资金 <strong>${fmtExactMoney(leftFreeCash)}</strong>
         </div>
         <div class="withdraw-btn-group">
-          <button type="button" class="btn btn-secondary" id="openCommitPopBtn">已卖完且已转出（事后补录）</button>
-          <button type="button" class="btn btn-mint" id="openStageSellPopBtn">第一步：确认已卖出减仓（锁定待转出资金）</button>
+          <button type="button" class="btn btn-secondary" id="openCommitPopBtn">已卖且已转出</button>
+          <button type="button" class="btn btn-mint" id="openStageSellPopBtn">确认已卖出（锁定待转）</button>
         </div>
 
         <div class="popconfirm" id="stageSellPopBox">
-          <div class="popconfirm-title">确认今日已按清单卖出减仓？</div>
-          <div class="popconfirm-desc">卖股回款已进入券商可用现金，请核对卖后券商显示的可用资金（须不少于拟取款额 ${fmtExactMoney(withdrawMag)}）：</div>
+          <div class="popconfirm-title">确认已按清单卖出？</div>
+          <div class="popconfirm-desc">卖后券商可用现金（不少于 ${fmtExactMoney(withdrawMag)}）：</div>
           <input type="number" id="stageBrokerCashInput" min="0" step="0.01" value="${cashOnBrokerToday.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
           <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
             <input type="checkbox" id="stagePushGitChk" checked style="accent-color:var(--royal);">
-            <span>同时 git commit & push 同步至远程仓库</span>
+            <span>同步推送 Git</span>
           </label>
           <div class="popconfirm-actions">
             <button type="button" class="btn-mini btn-mini-cancel" id="cancelStageSellBtn">取消</button>
-            <button type="button" class="btn-mini btn-mini-ok" id="confirmStageSellBtn">确定同步减仓</button>
+            <button type="button" class="btn-mini btn-mini-ok" id="confirmStageSellBtn">确定锁定</button>
           </div>
         </div>
 
         <div class="popconfirm" id="commitPopBox">
-          <div class="popconfirm-title">确认已卖出且已完成银证转出？</div>
-          <div class="popconfirm-desc">银证转出 ${fmtExactMoney(withdrawMag)} 后，证券账上实际剩余零头现金（元）：</div>
+          <div class="popconfirm-title">确认已卖出且已银证转出？</div>
+          <div class="popconfirm-desc">转出 ${fmtExactMoney(withdrawMag)} 后账上剩余现金（元）：</div>
           <input type="number" id="projCashInput" min="0" step="0.01" value="${order.projected_cash.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
           <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
             <input type="checkbox" id="pushGitChk" checked style="accent-color:var(--royal);">
-            <span>同时 git commit & push 同步至远程仓库</span>
+            <span>同步推送 Git</span>
           </label>
           <div class="popconfirm-actions">
             <button type="button" class="btn-mini btn-mini-cancel" id="cancelCommitPopBtn">取消</button>
-            <button type="button" class="btn-mini btn-mini-ok" id="confirmPushBtn">确定保存并推送</button>
+            <button type="button" class="btn-mini btn-mini-ok" id="confirmPushBtn">确定保存</button>
           </div>
         </div>
       </div>`;
@@ -303,7 +327,7 @@ export class OrderPanel {
         const cVal = cEl ? parseFloat(cEl.value || '0') : cashOnBrokerToday;
         if (isNaN(cVal) || cVal + 0.01 < withdrawMag) {
           if (this.onCashMismatchWarning) {
-            this.onCashMismatchWarning(`卖后可用现金（¥${(cVal || 0).toFixed(2)}）小于计划取款额（¥${withdrawMag.toFixed(2)}），请核对券商可用现金`);
+            this.onCashMismatchWarning(`可用现金（¥${(cVal || 0).toFixed(2)}）小于待转出额（¥${withdrawMag.toFixed(2)}）`);
           }
           return;
         }
@@ -316,7 +340,7 @@ export class OrderPanel {
             available_cash: cVal,
             net_invested_capital: currentNetBase,
             pending_withdrawal: withdrawMag,
-            custom_note: `减仓回笼现金，待银证取款 ¥${withdrawMag.toFixed(2)}`,
+            custom_note: `减仓锁定待取款 ¥${withdrawMag.toFixed(2)}`,
             push_git: wantPush,
           });
         }
@@ -327,37 +351,44 @@ export class OrderPanel {
 
     if (order.status !== 'HOLD_NO_ACTION') {
       const isCashWithdraw = order.status === 'WITHDRAW_CASH_ONLY';
-      const btnLabel = isCashWithdraw
-        ? '我已从可用现金银证转出（扣减现金与本金并同步 Git）'
-        : '我已按单确认买入/卖出（记录新仓位并同步 Git）';
+      const btnLabel = isCashWithdraw ? '确认已银证转出' : '确认已成交并同步';
       const cashDesc = isCashWithdraw
-        ? `从可用现金（${fmtExactMoney(order.available_cash)}）转出 ${fmtExactMoney(Math.abs(order.added_capital))} 后，账上实际剩余现金（元）：`
-        : '成交后账上实际剩余零头现金（元，含扣减手续费后余额）：';
+        ? `转出 ${fmtExactMoney(Math.abs(order.added_capital))} 后账上剩余现金（元）：`
+        : '成交后账上剩余现金（元）：';
 
       html += `
       <div class="commit-footer${e3}">
         <div style="font-size:12.5px; font-weight:700;">
-          操作后预计留存现金 <strong>${fmtExactMoney(order.projected_cash)}</strong> · 累计净本金记为 <strong>${fmtExactMoney(order.projected_net_invested)}</strong>
+          预计留存现金 <strong>${fmtExactMoney(order.projected_cash)}</strong> · 净本金 <strong>${fmtExactMoney(order.projected_net_invested)}</strong>
         </div>
-        <button type="button" class="btn btn-mint" id="openCommitPopBtn">${btnLabel}</button>
+        <div class="withdraw-btn-group">
+          ${isCashWithdraw ? '<button type="button" class="btn btn-secondary" id="exitCashWithdrawBtn">退出试算</button>' : ''}
+          <button type="button" class="btn btn-mint" id="openCommitPopBtn">${btnLabel}</button>
+        </div>
 
         <div class="popconfirm" id="commitPopBox">
-          <div class="popconfirm-title">确认已完成操作并同步到 GitHub？</div>
+          <div class="popconfirm-title">确认已完成操作？</div>
           <div class="popconfirm-desc">${cashDesc}</div>
           <input type="number" id="projCashInput" min="0" step="0.01" value="${order.projected_cash.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
           <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
             <input type="checkbox" id="pushGitChk" checked style="accent-color:var(--royal);">
-            <span>同时 git commit & push 同步至远程仓库</span>
+            <span>同步推送 Git</span>
           </label>
           <div class="popconfirm-actions">
             <button type="button" class="btn-mini btn-mini-cancel" id="cancelCommitPopBtn">取消</button>
-            <button type="button" class="btn-mini btn-mini-ok" id="confirmPushBtn">确定保存并推送</button>
+            <button type="button" class="btn-mini btn-mini-ok" id="confirmPushBtn">确定保存</button>
           </div>
         </div>
       </div>`;
     }
 
     box.innerHTML = html;
+    const exitCashBtn = document.getElementById('exitCashWithdrawBtn');
+    if (exitCashBtn) {
+      exitCashBtn.addEventListener('click', () => {
+        if (this.onExitWithdrawTrial) this.onExitWithdrawTrial();
+      });
+    }
     this.bindPendingEvents(portfolioState, pendingW, savedCash);
     this.bindDividendEvents(pendingDivs);
     this.bindStandardCommitPop(order);
@@ -403,7 +434,7 @@ export class OrderPanel {
         const wAmt = Math.abs(order.added_capital);
         if (wAmt > order.available_cash + 0.01) {
           if (this.onCashMismatchWarning) {
-            this.onCashMismatchWarning('直接取款金额不能超过账上可用现金，请先核对可用现金或改用减仓取款');
+            this.onCashMismatchWarning('直接取款金额不能超过账上可用现金');
           }
           return;
         }
@@ -449,7 +480,7 @@ export class OrderPanel {
     document.getElementById('confirmFinishPendingBtn').addEventListener('click', async () => {
       if (pendingW > savedCash + 0.01) {
         if (this.onCashMismatchWarning) {
-          this.onCashMismatchWarning('账上当前可用现金不足以覆盖该笔取款，请先核对可用现金');
+          this.onCashMismatchWarning('账上可用现金不足，请先核对现金');
         }
         return;
       }

@@ -29,9 +29,9 @@ export class RecordsWindow {
             <span class="win-dot dot-g"></span>
           </div>
           <div class="tab-switch">
-            <button type="button" class="tab-pill active" id="tabBtnCompare">四只ETF持仓盈亏与对照表</button>
-            <button type="button" class="tab-pill" id="tabBtnHistory">已确认成交记录 (<span id="histCount">0</span>)</button>
-            <button type="button" class="tab-pill" id="tabBtnDividends">现金分红台账 (累计 <span id="divTotalTag">¥0.00</span>)</button>
+            <button type="button" class="tab-pill active" id="tabBtnCompare">持仓盈亏对照</button>
+            <button type="button" class="tab-pill" id="tabBtnHistory">成交记录 (<span id="histCount">0</span>)</button>
+            <button type="button" class="tab-pill" id="tabBtnDividends">现金分红 (<span id="divTotalTag">¥0.00</span>)</button>
           </div>
           <span class="win-spacer"></span>
         </div>
@@ -84,24 +84,13 @@ export class RecordsWindow {
         </div>
 
         <div class="win-body tab-pane-anim" id="paneDividends" style="display:none; position:relative; padding:14px 20px;">
-          <div class="div-rule-grid">
-            <div class="div-rule-box">
-              <strong>512890 红利低波ETF（内部自动复投）：</strong><br>
-              成立以来场内现金派息 0 次。底层 50 只高息股每年约 5% 的股息由基金池内部自动再投资并直接体现在净值与股价上涨中，无除息缺口。
-            </div>
-            <div class="div-rule-box">
-              <strong>511220 城投债ETF（官方公告精确核算）：</strong><br>
-              定期派发现金至券商可用资金。系统按官方公告【权益登记日持股数 × 每股派现额】自动检测并提醒入账，绝不使用“现金余额差值”盲目估算。
-            </div>
-          </div>
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; position:relative;">
-            <span style="font-size:13px; font-weight:800;">已确认入账现金分红明细（确认入账时自动累加至账上可用现金）</span>
-            <button type="button" class="btn btn-secondary" id="openManualDivPopBtn">+ 手动登记现金分红</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; position:relative;">
+            <span style="font-size:12.5px; font-weight:700; color:var(--muted);">512890 股息基金内部自动复投；511220 现金派息按官方公告自动检测提醒入账</span>
+            <button type="button" class="btn btn-secondary" id="openManualDivPopBtn">+ 手动登记</button>
 
             <div class="popconfirm" id="manualDivPopBox">
-              <div class="popconfirm-title">手动登记到账现金分红</div>
-              <div class="popconfirm-desc">确认后该笔金额将自动加进“账上当前可用现金”，累计净本金保持不变。</div>
+              <div class="popconfirm-title">手动登记现金分红</div>
+              <div class="popconfirm-desc">确认后累加至账上可用现金，净本金不变</div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <select id="manualDivCode" style="padding:6px; border-radius:7px; border:1.5px solid #CFC8BC; font-weight:800; font-family:inherit;">
                   <option value="511220">511220 城投债ETF</option>
@@ -114,7 +103,7 @@ export class RecordsWindow {
               <input type="number" id="manualDivAmt" min="0.01" step="0.01" placeholder="到账现金分红金额（元）" style="width:100%; text-align:left;">
               <div class="popconfirm-actions">
                 <button type="button" class="btn-mini btn-mini-cancel" id="cancelManualDivBtn">取消</button>
-                <button type="button" class="btn-mini btn-mini-ok" id="confirmManualDivBtn">确定登记并入账</button>
+                <button type="button" class="btn-mini btn-mini-ok" id="confirmManualDivBtn">确定入账</button>
               </div>
             </div>
           </div>
@@ -331,7 +320,7 @@ export class RecordsWindow {
     const list = (dividendStatus && dividendStatus.claimed_records) ? dividendStatus.claimed_records : [];
     dBody.innerHTML = '';
     if (list.length === 0) {
-      dBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">建仓以来暂无已派发现金分红记录（后续 511220 派息时系统将自动检测提醒入账）</td></tr>`;
+      dBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">暂无已派发现金分红</td></tr>`;
       return;
     }
     list.forEach(item => {

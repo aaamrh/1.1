@@ -41,7 +41,7 @@ class StrategyDashboardApp {
         this.activeWithdrawTrialAmt = 0;
         return this.computePlan(animate);
       },
-      onConfirmManualSave: () => this.saveManualInputs(),
+      onConfirmManualSave: overrideCash => this.saveManualInputs(overrideCash),
     });
 
     this.orderPanel = new OrderPanel({
@@ -102,10 +102,10 @@ class StrategyDashboardApp {
 
     document.getElementById('verText').textContent = data.version;
     document.getElementById('metricsBadge').textContent =
-      `近12年年化 ${data.cagr_12y}% (回撤 ${data.mdd_12y}%) · 20年年化 ${data.cagr_20y}%`;
+      `12年年化 ${data.cagr_12y}% (回撤 ${data.mdd_12y}%) · 20年 ${data.cagr_20y}%`;
 
     if (this.portfolio.updated_at) {
-      this.ledger.setSavedStamp(`已载入账本（上次同步：${this.portfolio.updated_at}）`);
+      this.ledger.setSavedStamp(`上次同步：${this.portfolio.updated_at}`);
     }
     this.syncLedgerCashFromPortfolio();
 
@@ -305,8 +305,9 @@ class StrategyDashboardApp {
     await this.computePlan(false);
   }
 
-  async saveManualInputs() {
+  async saveManualInputs(overrideCash = null) {
     const curr = this.ledger.collectInputs();
+    const effCash = overrideCash !== null ? overrideCash : curr.available_cash;
     const hasHistoryBase = this.portfolio && (this.portfolio.updated_at !== '' || this.portfolio.net_invested_capital !== 0);
     const baseInv = hasHistoryBase ? this.portfolio.net_invested_capital : null;
     this.activeWithdrawTrialAmt = 0;
@@ -315,7 +316,7 @@ class StrategyDashboardApp {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         holdings: curr.holdings,
-        available_cash: curr.available_cash,
+        available_cash: effCash,
         net_invested_capital: baseInv,
         record_snapshot: false,
         push_git: true,
