@@ -120,13 +120,13 @@ INDEX_HTML = """<!DOCTYPE html>
     top: 14px;
     right: 20px;
     z-index: 90;
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     background: rgba(245, 239, 230, 0.92);
     backdrop-filter: blur(8px);
-    padding: 6px 10px;
+    padding: 7px 9px 9px 7px;
     border-radius: 999px;
     border: 1.5px solid rgba(26, 26, 26, 0.16);
     box-shadow: 0 4px 14px rgba(26, 26, 26, 0.08);
@@ -144,14 +144,20 @@ INDEX_HTML = """<!DOCTYPE html>
   .quote-clock {
     display: inline-flex;
     align-items: center;
+    height: 36px;
     gap: 7px;
     background: var(--paper);
     border: var(--border-w) solid var(--ink);
     border-radius: 999px;
-    padding: 6px 14px;
+    padding: 0 14px;
     font-size: 13px;
     font-weight: 700;
     box-shadow: 2px 2px 0px var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  #quoteClockText {
+    display: inline-block;
+    min-width: 142px;
     font-variant-numeric: tabular-nums;
   }
   .live-dot {
@@ -160,20 +166,32 @@ INDEX_HTML = """<!DOCTYPE html>
     border-radius: 50%;
     background: #27C93F;
     border: 1.5px solid var(--ink);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+  }
+  body.is-busy .live-dot {
+    background: var(--amber);
+    animation: dotPulse 0.6s ease-in-out infinite alternate;
   }
   .auto-toggle {
     display: inline-flex;
     align-items: center;
+    height: 36px;
     gap: 6px;
     background: var(--paper);
     border: var(--border-w) solid var(--ink);
     border-radius: 999px;
-    padding: 6px 13px;
+    padding: 0 14px;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     user-select: none;
     box-shadow: 2px 2px 0px var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  #countdownText {
+    display: inline-block;
+    min-width: 3.1em;
+    text-align: center;
     font-variant-numeric: tabular-nums;
   }
   .auto-toggle input {
@@ -208,6 +226,80 @@ INDEX_HTML = """<!DOCTYPE html>
   .btn-white {
     background: var(--paper);
     color: var(--ink);
+  }
+  .btn-pill-refresh {
+    display: inline-grid;
+    place-items: center;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    box-shadow: 2px 2px 0px var(--ink);
+  }
+  .btn-pill-refresh:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px var(--ink);
+  }
+  .btn-stack {
+    display: inline-grid;
+    place-items: center;
+  }
+  .btn-stack > * {
+    grid-area: 1 / 1;
+  }
+  .btn-stack .btn-label {
+    transition: opacity 0.12s ease;
+  }
+  .btn-stack.is-loading .btn-label {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+  .chip-loader {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .btn-stack.is-loading .chip-loader {
+    opacity: 1;
+    visibility: visible;
+  }
+  .chip-bead {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+  }
+  .btn-stack.is-loading .chip-bead {
+    animation: beadHop 0.56s cubic-bezier(0.36, 0, 0.66, -0.56) infinite alternate;
+  }
+  .chip-bead.b1 { background: #F5C242; animation-delay: 0s; }
+  .chip-bead.b2 { background: #2546F0; animation-delay: 0.10s; }
+  .chip-bead.b3 { background: #F04E37; animation-delay: 0.20s; }
+  .chip-bead.b4 { background: #27C97F; animation-delay: 0.30s; }
+
+  @keyframes beadHop {
+    0% { transform: translateY(3px) scale(0.92); }
+    100% { transform: translateY(-4px) scale(1.08); }
+  }
+  @keyframes dotPulse {
+    0% { transform: scale(0.85); }
+    100% { transform: scale(1.25); }
+  }
+  @keyframes barSlide {
+    0% { background-position: 0 0; }
+    100% { background-position: 36px 0; }
+  }
+  @keyframes softFlash {
+    0% { background-color: rgba(245, 194, 66, 0.36); }
+    100% { background-color: transparent; }
+  }
+  .val-flash {
+    border-radius: 4px;
+    animation: softFlash 0.45s ease-out;
   }
   .btn-cobalt {
     width: 100%;
@@ -291,12 +383,40 @@ INDEX_HTML = """<!DOCTYPE html>
     margin-bottom: 22px;
   }
   .win-bar {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 9px 15px;
     background: #EFEAE1;
     border-bottom: 2px solid var(--ink);
+  }
+  .win-bar::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    opacity: 0;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      #2546F0 0px,
+      #2546F0 9px,
+      #F5C242 9px,
+      #F5C242 18px,
+      #F04E37 18px,
+      #F04E37 27px,
+      #27C97F 27px,
+      #27C97F 36px
+    );
+    background-size: 36px 36px;
+    transition: opacity 0.16s ease;
+  }
+  body.is-busy .win-bar::after {
+    opacity: 1;
+    animation: barSlide 0.55s linear infinite;
   }
   .win-dots {
     display: flex;
@@ -639,7 +759,15 @@ INDEX_HTML = """<!DOCTYPE html>
         <input type="checkbox" id="autoRefreshChk" checked onchange="toggleAutoRefresh()">
         <span>1分钟自动刷新 (<span id="countdownText">60s</span>)</span>
       </label>
-      <button class="btn btn-white" onclick="manualRefreshQuotes()">立即刷新最新价格</button>
+      <button class="btn btn-white btn-pill-refresh btn-stack" id="refreshBtn" onclick="manualRefreshQuotes()">
+        <span class="btn-label">立即刷新最新价格</span>
+        <span class="chip-loader" aria-hidden="true">
+          <span class="chip-bead b1"></span>
+          <span class="chip-bead b2"></span>
+          <span class="chip-bead b3"></span>
+          <span class="chip-bead b4"></span>
+        </span>
+      </button>
     </div>
   </div>
 
@@ -718,7 +846,15 @@ INDEX_HTML = """<!DOCTYPE html>
           </div>
         </div>
 
-        <button class="btn btn-cobalt" onclick="computePlan()">生成操作单（仅试算 · 未确认买入前不记录）</button>
+        <button class="btn btn-cobalt btn-stack" id="planBtn" onclick="computePlan()">
+          <span class="btn-label">生成操作单（仅试算 · 未确认买入前不记录）</span>
+          <span class="chip-loader" aria-hidden="true">
+            <span class="chip-bead b1"></span>
+            <span class="chip-bead b2"></span>
+            <span class="chip-bead b3"></span>
+            <span class="chip-bead b4"></span>
+          </span>
+        </button>
 
         <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真买了在右侧点确认</span>
@@ -818,6 +954,29 @@ let lastOrder = null;
 let editingCostCode = '';
 let secondsLeft = 60;
 let timerHandle = null;
+let isBusy = false;
+
+function waitMs(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function setLoadingState(btnId, active) {
+  isBusy = active;
+  document.body.classList.toggle('is-busy', active);
+  const btn = btnId ? document.getElementById(btnId) : null;
+  if (btn) btn.classList.toggle('is-loading', active);
+}
+
+function flashIfChanged(el, newText) {
+  if (!el) return;
+  const prev = el.textContent;
+  el.textContent = newText;
+  if (prev && prev !== '--' && prev !== newText) {
+    el.classList.remove('val-flash');
+    void el.offsetWidth;
+    el.classList.add('val-flash');
+  }
+}
 
 function switchTab(which) {
   const isComp = which === 'compare';
@@ -858,36 +1017,62 @@ function pnlClass(val) {
 
 function renderHoldingsForm(specs, holdings, quotes) {
   const box = document.getElementById('holdingsInputs');
-  box.innerHTML = '';
+  const alreadyBuilt = specs.length > 0 && document.getElementById('row_' + specs[0].code) !== null;
+  if (!alreadyBuilt) {
+    box.innerHTML = '';
+    specs.forEach(sp => {
+      const dotColor = ROLE_COLORS[sp.code] || '#1A1A1A';
+      const div = document.createElement('div');
+      div.id = 'row_' + sp.code;
+      div.className = 'etf-item-row';
+      div.innerHTML = `
+        <div>
+          <div class="etf-identity">
+            <span class="role-dot" style="background:${dotColor};"></span>
+            <span>${sp.code} ${sp.name}</span>
+            <span class="held-badge" id="badge_${sp.code}" style="display:none;">持仓中</span>
+          </div>
+          <div class="etf-sub-line">
+            <span id="price_${sp.code}">¥0.000</span>
+            <span id="chg_${sp.code}" style="margin-left:4px;">0.00%</span>
+            <span style="margin-left:8px;" id="meta_${sp.code}">· 0 手 (市值 ¥0)</span>
+          </div>
+        </div>
+        <div>
+          <input type="number" id="sh_${sp.code}" min="0" step="100" value="0" oninput="onFormEdited()">
+        </div>
+      `;
+      box.appendChild(div);
+    });
+  }
+
   specs.forEach(sp => {
     const sh = holdings[sp.code] || 0;
     const q = quotes[sp.code] || { price: 0, day_change_pct: 0 };
     const p = q.price || 0;
     const chg = q.day_change_pct || 0;
-    const cls = pnlClass(chg);
-    const dotColor = ROLE_COLORS[sp.code] || '#1A1A1A';
     const isHeld = sh > 0;
-    const badgeHtml = isHeld ? `<span class="held-badge">持仓中</span>` : '';
 
-    const div = document.createElement('div');
-    div.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
-    div.innerHTML = `
-      <div>
-        <div class="etf-identity">
-          <span class="role-dot" style="background:${dotColor};"></span>
-          <span>${sp.code} ${sp.name}</span>
-          ${badgeHtml}
-        </div>
-        <div class="etf-sub-line">
-          ¥${p.toFixed(3)} <span class="${cls}" style="margin-left:4px;">${fmtPct(chg)}</span>
-          <span style="margin-left:8px;" id="meta_${sp.code}">· ${Math.floor(sh/100)} 手 (市值 ¥${Math.round(sh*p).toLocaleString()})</span>
-        </div>
-      </div>
-      <div>
-        <input type="number" id="sh_${sp.code}" min="0" step="100" value="${sh}" oninput="onFormEdited()">
-      </div>
-    `;
-    box.appendChild(div);
+    const rowEl = document.getElementById('row_' + sp.code);
+    if (rowEl) rowEl.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
+
+    const badgeEl = document.getElementById('badge_' + sp.code);
+    if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
+
+    flashIfChanged(document.getElementById('price_' + sp.code), '¥' + p.toFixed(3));
+    const chgEl = document.getElementById('chg_' + sp.code);
+    if (chgEl) {
+      chgEl.className = pnlClass(chg);
+      chgEl.textContent = fmtPct(chg);
+    }
+    const metaEl = document.getElementById('meta_' + sp.code);
+    if (metaEl) {
+      metaEl.textContent = `· ${Math.floor(sh / 100)} 手 (市值 ¥${Math.round(sh * p).toLocaleString()})`;
+    }
+    const inputEl = document.getElementById('sh_' + sp.code);
+    if (inputEl && document.activeElement !== inputEl) {
+      inputEl.value = sh;
+    }
   });
 }
 
@@ -920,14 +1105,14 @@ function onFormEdited() {
 
 function renderKpiAndHistory(pnl, historyList) {
   document.getElementById('quoteClockText').textContent = pnl.quote_time || '--';
-  document.getElementById('kpiTotalAssets').textContent = fmtMoney(pnl.total_assets, false);
+  flashIfChanged(document.getElementById('kpiTotalAssets'), fmtMoney(pnl.total_assets, false));
   document.getElementById('kpiAssetBreakdown').textContent =
     `持仓市值 ${fmtMoney(pnl.holdings_value)} · 可用资金 ${fmtMoney(pnl.cash_total)}`;
   document.getElementById('kpiNetInvested').textContent = fmtMoney(pnl.net_invested, false);
 
   const totEl = document.getElementById('kpiTotalPnl');
-  totEl.textContent = fmtMoney(pnl.total_pnl, true);
   totEl.className = 'kpi-value ' + pnlClass(pnl.total_pnl);
+  flashIfChanged(totEl, fmtMoney(pnl.total_pnl, true));
   const totPctEl = document.getElementById('kpiTotalPctBadge');
   totPctEl.textContent = fmtPct(pnl.total_pnl_pct, true);
   totPctEl.className = 'num ' + pnlClass(pnl.total_pnl);
@@ -935,8 +1120,8 @@ function renderKpiAndHistory(pnl, historyList) {
     `较上次保存变动：${fmtMoney(pnl.since_last_pnl, true)}`;
 
   const dayEl = document.getElementById('kpiTodayPnl');
-  dayEl.textContent = fmtMoney(pnl.today_pnl, true);
   dayEl.className = 'kpi-value ' + pnlClass(pnl.today_pnl);
+  flashIfChanged(dayEl, fmtMoney(pnl.today_pnl, true));
   const dayPctEl = document.getElementById('kpiTodayPctBadge');
   dayPctEl.textContent = fmtPct(pnl.today_pnl_pct, true);
   dayPctEl.className = 'num ' + pnlClass(pnl.today_pnl);
@@ -1182,33 +1367,45 @@ async function loadInitialState() {
 }
 
 async function computePlan() {
+  if (isBusy) return;
   const payload = collectFormInputs();
-  const res = await fetch('/api/plan', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+  setLoadingState('planBtn', true);
+  const [res] = await Promise.all([
+    fetch('/api/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }),
+    waitMs(420)
+  ]);
   const data = await res.json();
   latestQuotes = data.quotes;
   savedPortfolio = data.portfolio;
   renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
   renderOrder(data.order, savedPortfolio.history);
+  setLoadingState('planBtn', false);
 }
 
-async function manualRefreshQuotes() {
+async function manualRefreshQuotes(silent = false) {
+  if (isBusy) return;
   secondsLeft = 60;
   const payload = collectFormInputs();
-  const res = await fetch('/api/quotes', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
+  setLoadingState('refreshBtn', true);
+  const [res] = await Promise.all([
+    fetch('/api/quotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }),
+    waitMs(460)
+  ]);
   const data = await res.json();
   latestQuotes = data.quotes;
   savedPortfolio = data.portfolio;
   renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
   renderOrder(data.order, savedPortfolio.history);
-  showToast('已刷新盘口最新价格与盈亏');
+  setLoadingState('refreshBtn', false);
+  if (!silent) showToast('已刷新盘口最新价格与盈亏');
 }
 
 async function saveManualInputs() {
@@ -1283,10 +1480,14 @@ function isTradingSessionNow() {
   return (mins >= 555 && mins <= 695) || (mins >= 775 && mins <= 910);
 }
 
+function fmtCountdown(sec) {
+  return String(sec).padStart(2, '0') + 's';
+}
+
 function toggleAutoRefresh() {
   secondsLeft = 60;
   const chk = document.getElementById('autoRefreshChk').checked;
-  document.getElementById('countdownText').textContent = chk ? '60s' : '已暂停';
+  document.getElementById('countdownText').textContent = chk ? fmtCountdown(60) : '已暂停';
 }
 
 function startPollingLoop() {
@@ -1297,14 +1498,15 @@ function startPollingLoop() {
       document.getElementById('countdownText').textContent = '已暂停';
       return;
     }
+    if (isBusy) return;
     secondsLeft -= 1;
     if (secondsLeft <= 0) {
       secondsLeft = 60;
       if (isTradingSessionNow()) {
-        await manualRefreshQuotes();
+        await manualRefreshQuotes(true);
       }
     }
-    document.getElementById('countdownText').textContent = secondsLeft + 's';
+    document.getElementById('countdownText').textContent = fmtCountdown(secondsLeft);
   }, 1000);
 }
 

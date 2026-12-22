@@ -498,38 +498,47 @@ def build_rebalance_order(
     else:
         used_topup_branch = False
         if trend_same:
-            topup_sh = dict(clean_h)
-            rem_cash = cash_total / (1.0 + fee_rate)
-            while True:
-                best_code: str | None = None
-                best_deficit = 0.0
-                for s in specs:
-                    c = s.code
-                    lot_cost = prices[c] * 100.0
-                    if target_w[c] <= 0.0 or rem_cash < lot_cost:
-                        continue
-                    deficit = total_cap * target_w[c] - topup_sh[c] * prices[c]
-                    if deficit >= lot_cost * 0.5 and deficit > best_deficit:
-                        best_deficit = deficit
-                        best_code = c
-                if best_code is None:
-                    break
-                topup_sh[best_code] += 100
-                rem_cash -= prices[best_code] * 100.0
-
-            drift_after = sum(
-                abs((topup_sh[s.code] * prices[s.code]) / total_cap - target_w[s.code]) for s in specs
+            curr_drift = sum(
+                abs((clean_h[s.code] * prices[s.code]) / total_cap - target_w[s.code]) for s in specs
             )
-            if drift_after < cfg.drift_tolerance:
+            if add_cap <= 0.0 and curr_drift < cfg.drift_tolerance:
                 used_topup_branch = True
-                after_shares = topup_sh
-                added_lots = sum((after_shares[s.code] - clean_h[s.code]) // 100 for s in specs)
-                if added_lots == 0:
-                    status = "HOLD_NO_ACTION"
-                    headline = f"顺势品种未变且比例总差距仅 {drift_after*100:.1f}%（未达10%门槛），本月无需任何买卖"
-                else:
-                    status = "CASH_TOPUP_ONLY"
-                    headline = "顺势品种未变，原有持仓无需卖出，仅用可用资金补充买入"
+                after_shares = dict(clean_h)
+                status = "HOLD_NO_ACTION"
+                headline = f"顺势品种未变且比例总差距仅 {curr_drift*100:.1f}%（未达10%门槛），本月无需任何买卖"
+            else:
+                topup_sh = dict(clean_h)
+                rem_cash = cash_total / (1.0 + fee_rate)
+                while True:
+                    best_code: str | None = None
+                    best_deficit = 0.0
+                    for s in specs:
+                        c = s.code
+                        lot_cost = prices[c] * 100.0
+                        if target_w[c] <= 0.0 or rem_cash < lot_cost:
+                            continue
+                        deficit = total_cap * target_w[c] - topup_sh[c] * prices[c]
+                        if deficit >= lot_cost * 0.5 and deficit > best_deficit:
+                            best_deficit = deficit
+                            best_code = c
+                    if best_code is None:
+                        break
+                    topup_sh[best_code] += 100
+                    rem_cash -= prices[best_code] * 100.0
+
+                drift_after = sum(
+                    abs((topup_sh[s.code] * prices[s.code]) / total_cap - target_w[s.code]) for s in specs
+                )
+                if drift_after < cfg.drift_tolerance:
+                    used_topup_branch = True
+                    after_shares = topup_sh
+                    added_lots = sum((after_shares[s.code] - clean_h[s.code]) // 100 for s in specs)
+                    if added_lots == 0:
+                        status = "HOLD_NO_ACTION"
+                        headline = f"顺势品种未变且比例总差距仅 {drift_after*100:.1f}%（未达10%门槛），本月无需任何买卖"
+                    else:
+                        status = "CASH_TOPUP_ONLY"
+                        headline = "顺势品种未变，原有持仓无需卖出，仅用可用资金补充买入"
 
         if not used_topup_branch:
             usable_cap = max(0.0, total_cap * (1.0 - fee_rate * 2.0))
