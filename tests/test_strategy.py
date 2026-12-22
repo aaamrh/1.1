@@ -327,6 +327,8 @@ class TestV10Strategy(unittest.TestCase):
                     self.assertNotIn(":", pt["short_label"])
                 self.assertIn(period_key, bench["series"])
                 self.assertGreater(len(bench["series"][period_key]), 10)
+                self.assertIn("hs300_pnl", bench["series"][period_key][-1])
+                self.assertIn("hs300_pnl_pct", curve_topup["series"][period_key][-1])
 
     def test_dividend_reinvest_and_withdrawal_accounting(self) -> None:
         specs = list_all_specs(V1_0_CONFIG)
@@ -409,16 +411,35 @@ class TestV10Strategy(unittest.TestCase):
             self.assertAlmostEqual(big_w.projected_net_invested, 70000.0, places=2)
             self.assertAlmostEqual(big_w.pnl.total_pnl, base_pnl, places=2)
 
-            saved_after_w = save_portfolio(
+            # 3a) T日第一步：先记录场内卖出减仓并挂起明日 T+1 待取款提醒（钱仍在证券账户内，累计净本金暂不扣减）
+            cash_on_broker_t0 = big_w.projected_cash + 30000.0
+            staged_w = save_portfolio(
                 V1_0_CONFIG,
                 holdings=big_w.projected_holdings,
-                available_cash=big_w.projected_cash,
+                available_cash=cash_on_broker_t0,
                 path=p_file,
-                net_invested_capital=big_w.projected_net_invested,
+                net_invested_capital=100000.0,
                 execution_prices=exec_prices,
                 record_snapshot=True,
+                pending_withdrawal=30000.0,
+                custom_note="挂起待银证取款 ¥30000.00",
             )
-            self.assertIn("取款转出 ¥30,000.00", saved_after_w.history[-1].trade_summary)
+            self.assertAlmostEqual(staged_w.pending_withdrawal, 30000.0, places=2)
+            self.assertAlmostEqual(staged_w.net_invested_capital, 100000.0, places=2)
+
+            # 3b) T+1 第二步：次日完成银证转出销账，同步扣减账上现金与累计净投入本金，待办归零
+            saved_after_w = save_portfolio(
+                V1_0_CONFIG,
+                holdings=staged_w.holdings,
+                available_cash=big_w.projected_cash,
+                path=p_file,
+                net_invested_capital=70000.0,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+                pending_withdrawal=0.0,
+            )
+            self.assertAlmostEqual(saved_after_w.pending_withdrawal, 0.0, places=2)
+            self.assertIn("银证转出取款 ¥30,000.00", saved_after_w.history[-1].trade_summary)
             curve_after_w = build_account_profit_curve(V1_0_CONFIG, saved_after_w, quotes)
             self.assertAlmostEqual(curve_after_w["points"][-1]["pnl"], saved_after_w.history[-1].total_pnl, places=1)
 

@@ -1,6 +1,7 @@
 import {
   animateNumber,
   closeAllPopconfirms,
+  fmtExactMoney,
   fmtMoney,
   fmtPct,
   openPopconfirmById,
@@ -221,9 +222,9 @@ export class RecordsWindow {
       tr.innerHTML = `
         <td><strong>${item.saved_date}</strong></td>
         <td>${desc}</td>
-        <td>${fmtMoney(item.net_invested)}</td>
-        <td><strong>${fmtMoney(item.total_assets)}</strong></td>
-        <td class="${cls}">${fmtMoney(item.total_pnl, true)}</td>
+        <td>${fmtExactMoney(item.net_invested)}</td>
+        <td><strong>${fmtExactMoney(item.total_assets)}</strong></td>
+        <td class="${cls}">${fmtExactMoney(item.total_pnl, true)}</td>
         <td class="${cls}">${fmtPct(item.total_pnl_pct, true)}</td>
       `;
       hBody.appendChild(tr);

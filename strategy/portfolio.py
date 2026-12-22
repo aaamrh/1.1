@@ -34,6 +34,7 @@ class PortfolioState:
     cost_prices: dict[str, float] = field(default_factory=dict)
     history: list[PortfolioSnapshot] = field(default_factory=list)
     updated_at: str = ""
+    pending_withdrawal: float = 0.0
 
 
 @dataclass
@@ -126,6 +127,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
             cost_prices=default_costs,
             history=[],
             updated_at="",
+            pending_withdrawal=0.0,
         )
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -155,6 +157,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
         for item in hist_raw
     ]
     updated = str(raw.get("updated_at", ""))
+    pending_w = round(max(0.0, float(raw.get("pending_withdrawal", 0.0))), 2)
     return PortfolioState(
         holdings=merged_h,
         available_cash=cash,
@@ -162,6 +165,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
         cost_prices=merged_c,
         history=hist,
         updated_at=updated,
+        pending_withdrawal=pending_w,
     )
 
 
@@ -174,6 +178,8 @@ def save_portfolio(
     execution_prices: dict[str, float] | None = None,
     cost_prices_override: dict[str, float] | None = None,
     record_snapshot: bool = False,
+    pending_withdrawal: float | None = None,
+    custom_note: str = "",
 ) -> PortfolioState:
     prev = load_portfolio(cfg, path)
     specs = list_all_specs(cfg)
@@ -210,6 +216,11 @@ def save_portfolio(
     else:
         eff_invested = clean_cash
 
+    if pending_withdrawal is not None:
+        eff_pending_w = round(max(0.0, float(pending_withdrawal)), 2)
+    else:
+        eff_pending_w = prev.pending_withdrawal
+
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     hist = list(prev.history)
     if record_snapshot and prices_ref:
@@ -227,7 +238,9 @@ def save_portfolio(
             if cap_flow > 0.01:
                 parts.append(f"转入本金 ¥{cap_flow:,.2f}")
             elif cap_flow < -0.01:
-                parts.append(f"取款转出 ¥{-cap_flow:,.2f}")
+                parts.append(f"银证转出取款 ¥{-cap_flow:,.2f}")
+        if custom_note:
+            parts.append(custom_note)
         summary_text = "；".join(parts) if parts else "确认更新持仓与现金"
 
         tot_assets = round(sum(clean_h[s.code] * float(prices_ref.get(s.code, 0.0)) for s in specs) + clean_cash, 2)
@@ -254,6 +267,7 @@ def save_portfolio(
         cost_prices=new_costs,
         history=hist,
         updated_at=stamp,
+        pending_withdrawal=eff_pending_w,
     )
     with open(path, "w", encoding="utf-8") as f:
         json.dump(asdict(state), f, ensure_ascii=False, indent=2)

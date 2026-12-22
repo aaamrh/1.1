@@ -1,7 +1,8 @@
-import { fmtExactMoney, fmtMoney, fmtPct, pnlClass } from '../utils/format.js';
+import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
 
-const COLOR_ABOVE = '#ED4B3E'; // 高于投入本金：暖朱砂红
-const COLOR_BELOW = '#24A876'; // 低于投入本金：松石翠绿
+const COLOR_ABOVE = '#ED4B3E';  // 高于投入本金：暖朱砂红
+const COLOR_BELOW = '#24A876';  // 低于投入本金：松石翠绿
+const COLOR_HS300 = '#7C5DFA';  // 同期沪深300对比曲线：薰衣草紫
 
 export class ProfitChart {
   constructor({ mount }) {
@@ -9,6 +10,8 @@ export class ProfitChart {
     this.periodMode = 'daily';   // 'daily' | 'monthly' | 'yearly'
     this.sourceMode = 'account'; // 'account' | 'benchmark12y'
     this.metricMode = 'amount';  // 'amount' | 'pct'
+    this.showHs300 = false;      // 金额视图默认聚焦自身收益防压缩，比例与12年基准自动开启或手动一键开关
+    this.userToggledHs300 = false;
     this.accountCurve = null;
     this.benchmarkCurve = null;
     this.coords = [];
@@ -21,7 +24,7 @@ export class ProfitChart {
     this.mount.innerHTML = `
       <div class="win-box" id="profitChartWin" style="margin-bottom:0;">
         <div class="win-bar">
-          <div style="display:flex; align-items:center; gap:9px;">
+          <div style="display:flex; align-items:center; gap:8px;">
             <div class="win-dots">
               <span class="win-dot dot-r"></span>
               <span class="win-dot dot-y"></span>
@@ -43,6 +46,9 @@ export class ProfitChart {
               <button type="button" class="seg-btn active" data-metric="amount">金额</button>
               <button type="button" class="seg-btn" data-metric="pct">比例</button>
             </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" id="toggleHs300Btn" title="同屏叠加同期沪深300对比曲线">vs 沪深300</button>
+            </div>
           </div>
         </div>
         <div class="win-body" style="padding:12px 16px 14px;">
@@ -50,7 +56,8 @@ export class ProfitChart {
             <div class="chart-legend">
               <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_ABOVE};"></span>高于本金</span>
               <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_BELOW};"></span>低于本金</span>
-              <span id="chartBaseCapTag">本金线 --</span>
+              <span class="legend-item" id="hs300LegendItem" style="display:none;"><span class="legend-swatch" style="background:${COLOR_HS300};"></span>沪深300</span>
+              <span id="chartBaseCapTag">本金 --</span>
             </div>
             <div class="chart-headline-metric" id="chartLatestHeadline">--</div>
           </div>
@@ -79,6 +86,10 @@ export class ProfitChart {
       document.querySelectorAll('#chartSourceGroup .seg-btn').forEach(b => {
         b.classList.toggle('active', b === btn);
       });
+      if (!this.userToggledHs300) {
+        this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
+      }
+      this.syncHs300BtnUi();
       this.draw();
     });
 
@@ -89,6 +100,17 @@ export class ProfitChart {
       document.querySelectorAll('#chartMetricGroup .seg-btn').forEach(b => {
         b.classList.toggle('active', b === btn);
       });
+      if (!this.userToggledHs300) {
+        this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
+      }
+      this.syncHs300BtnUi();
+      this.draw();
+    });
+
+    document.getElementById('toggleHs300Btn').addEventListener('click', () => {
+      this.userToggledHs300 = true;
+      this.showHs300 = !this.showHs300;
+      this.syncHs300BtnUi();
       this.draw();
     });
 
@@ -97,11 +119,19 @@ export class ProfitChart {
     stage.addEventListener('mouseleave', () => this.hideHover());
   }
 
+  syncHs300BtnUi() {
+    const btn = document.getElementById('toggleHs300Btn');
+    const leg = document.getElementById('hs300LegendItem');
+    if (btn) btn.classList.toggle('active-purple', this.showHs300);
+    if (leg) leg.style.display = this.showHs300 ? 'inline-flex' : 'none';
+  }
+
   update(accountCurve, benchmarkCurve) {
     this.accountCurve = accountCurve;
     if (benchmarkCurve) {
       this.benchmarkCurve = benchmarkCurve;
     }
+    this.syncHs300BtnUi();
     this.draw();
   }
 
@@ -121,7 +151,7 @@ export class ProfitChart {
     const pts = this.getActivePoints();
 
     if (!pts || pts.length === 0) {
-      baseTag.textContent = '本金线 --';
+      baseTag.textContent = '本金 --';
       headline.textContent = '尚无日度记录';
       svg.innerHTML = `
         <text x="300" y="102" text-anchor="middle" fill="#5C5852" font-size="13" font-weight="800">
@@ -134,7 +164,7 @@ export class ProfitChart {
 
     const lastPt = pts[pts.length - 1];
     const isAmt = this.metricMode === 'amount';
-    baseTag.textContent = `投入本金 ${fmtMoney(lastPt.net_invested)}`;
+    baseTag.textContent = `本金 ${fmtExactMoney(lastPt.net_invested)}`;
 
     const cls = pnlClass(lastPt.pnl);
     headline.className = 'chart-headline-metric ' + cls;
@@ -144,16 +174,19 @@ export class ProfitChart {
 
     const W = this.svgW;
     const H = this.svgH;
-    const padL = 62;
+    const padL = 64;
     const padR = 16;
     const padT = 14;
     const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const vals = pts.map(p => (isAmt ? p.pnl : p.pnl_pct * 100));
-    let minV = Math.min(0, ...vals);
-    let maxV = Math.max(0, ...vals);
+    const mainVals = pts.map(p => (isAmt ? p.pnl : p.pnl_pct * 100));
+    const hsVals = pts.map(p => (isAmt ? (p.hs300_pnl || 0) : (p.hs300_pnl_pct || 0) * 100));
+    const allVals = this.showHs300 ? [...mainVals, ...hsVals] : mainVals;
+
+    let minV = Math.min(0, ...allVals);
+    let maxV = Math.max(0, ...allVals);
     if (Math.abs(maxV - minV) < 1e-6) {
       maxV += isAmt ? 10 : 1;
       minV -= isAmt ? 10 : 1;
@@ -168,8 +201,9 @@ export class ProfitChart {
     const zeroY = Math.min(padT + plotH, Math.max(padT, yOf(0)));
 
     this.coords = pts.map((p, i) => {
-      const v = isAmt ? p.pnl : p.pnl_pct * 100;
-      return { x: xOf(i), y: yOf(v), raw: p, val: v };
+      const v = mainVals[i];
+      const hv = hsVals[i];
+      return { x: xOf(i), y: yOf(v), hy: yOf(hv), raw: p, val: v, hval: hv };
     });
 
     let gridHtml = '';
@@ -186,7 +220,6 @@ export class ProfitChart {
       `;
     }
 
-    // 投入本金水平分界线（高于此线为红色盈利区，低于此线为绿色亏损区）
     gridHtml += `
       <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#1A1A1A" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.65"/>
     `;
@@ -219,6 +252,18 @@ export class ProfitChart {
       this.coords.map(c => `${c.x.toFixed(2)} ${c.y.toFixed(2)}`).join(' L ') +
       ` L ${lastC.x.toFixed(2)} ${zeroY.toFixed(2)} Z`;
 
+    let hs300LayerHtml = '';
+    if (this.showHs300) {
+      const hsPts = this.coords.map(c => `${c.x.toFixed(2)},${c.hy.toFixed(2)}`).join(' ');
+      const hsCircles = this.coords.length <= 18
+        ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="3" fill="#FFFFFF" stroke="${COLOR_HS300}" stroke-width="1.8"/>`).join('')
+        : `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.hy.toFixed(2)}" r="3.6" fill="${COLOR_HS300}" stroke="#1A1A1A" stroke-width="1.3"/>`;
+      hs300LayerHtml = `
+        <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="2.1" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+        ${hsCircles}
+      `;
+    }
+
     let dotsHtml = '';
     if (this.coords.length <= 18) {
       this.coords.forEach(c => {
@@ -249,6 +294,7 @@ export class ProfitChart {
       </defs>
       ${gridHtml}
       ${xLabelsHtml}
+      ${hs300LayerHtml}
       <g clip-path="url(#clipAboveBase)">
         <path d="${areaPath}" fill="url(#gradAboveRed)"/>
         <polyline points="${linePts}" fill="none" stroke="${COLOR_ABOVE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -259,6 +305,7 @@ export class ProfitChart {
       </g>
       ${dotsHtml}
       <line id="chartHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="#1A1A1A" stroke-width="1.3" stroke-dasharray="3 3" visibility="hidden"/>
+      <circle id="chartHoverHsDot" cx="0" cy="0" r="4.5" fill="${COLOR_HS300}" stroke="#1A1A1A" stroke-width="1.6" visibility="hidden"/>
       <circle id="chartHoverDot" cx="0" cy="0" r="5.2" fill="${COLOR_ABOVE}" stroke="#1A1A1A" stroke-width="1.8" visibility="hidden"/>
     `;
   }
@@ -283,6 +330,7 @@ export class ProfitChart {
     const dotFill = p.pnl >= -0.0001 ? COLOR_ABOVE : COLOR_BELOW;
     const hLine = document.getElementById('chartHoverLine');
     const hDot = document.getElementById('chartHoverDot');
+    const hsDot = document.getElementById('chartHoverHsDot');
     if (hLine && hDot) {
       hLine.setAttribute('x1', nearest.x.toFixed(1));
       hLine.setAttribute('x2', nearest.x.toFixed(1));
@@ -292,19 +340,40 @@ export class ProfitChart {
       hDot.setAttribute('fill', dotFill);
       hDot.setAttribute('visibility', 'visible');
     }
+    if (hsDot) {
+      if (this.showHs300) {
+        hsDot.setAttribute('cx', nearest.x.toFixed(1));
+        hsDot.setAttribute('cy', nearest.hy.toFixed(1));
+        hsDot.setAttribute('visibility', 'visible');
+      } else {
+        hsDot.setAttribute('visibility', 'hidden');
+      }
+    }
 
     const cls = pnlClass(p.pnl);
+    const hsPnl = p.hs300_pnl || 0;
+    const hsPct = p.hs300_pnl_pct || 0;
+    const excessAmt = p.pnl - hsPnl;
+    const excessPct = p.pnl_pct - hsPct;
+    const hsRowsHtml = this.showHs300
+      ? `
+        <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
+        <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtExactMoney(excessAmt, true)} (${fmtPct(excessPct, true)})</strong></div>
+      `
+      : '';
+
     const tt = document.getElementById('chartTooltip');
     tt.innerHTML = `
       <div class="chart-tt-date">${p.date}</div>
       <div class="chart-tt-row"><span>账户总资产</span><strong>${fmtExactMoney(p.total_assets)}</strong></div>
       <div class="chart-tt-row"><span>投入净本金</span><span>${fmtExactMoney(p.net_invested)}</span></div>
       <div class="chart-tt-row"><span>较本金盈亏</span><strong class="${cls}">${fmtExactMoney(p.pnl, true)} (${fmtPct(p.pnl_pct, true)})</strong></div>
+      ${hsRowsHtml}
     `;
     tt.classList.add('show');
 
     const pxX = (nearest.x / this.svgW) * rect.width;
-    const ttWidth = tt.offsetWidth || 215;
+    const ttWidth = tt.offsetWidth || 225;
     const leftPos = pxX + ttWidth + 24 > rect.width
       ? Math.max(6, pxX - ttWidth - 12)
       : Math.max(6, pxX + 12);
@@ -314,8 +383,10 @@ export class ProfitChart {
   hideHover() {
     const hLine = document.getElementById('chartHoverLine');
     const hDot = document.getElementById('chartHoverDot');
+    const hsDot = document.getElementById('chartHoverHsDot');
     if (hLine) hLine.setAttribute('visibility', 'hidden');
     if (hDot) hDot.setAttribute('visibility', 'hidden');
+    if (hsDot) hsDot.setAttribute('visibility', 'hidden');
     const tt = document.getElementById('chartTooltip');
     if (tt) tt.classList.remove('show');
   }

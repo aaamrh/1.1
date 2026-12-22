@@ -437,9 +437,9 @@
 }
 
 .kpi-value {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 900;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.4px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -561,6 +561,49 @@
 .seg-btn.active {
   background: var(--ink);
   color: #FFFFFF;
+}
+
+.seg-btn.active-purple {
+  background: var(--purple);
+  color: #FFFFFF;
+}
+
+.pending-withdraw-card {
+  position: relative;
+  background: var(--amber-soft);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  box-shadow: 3px 3px 0px var(--ink);
+}
+
+.pending-withdraw-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.pending-withdraw-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #6E4300;
+}
+
+.pending-withdraw-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.withdraw-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
 
 .chart-summary-row {

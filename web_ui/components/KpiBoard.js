@@ -1,7 +1,7 @@
 import {
   animateNumber,
   closeAllPopconfirms,
-  fmtMoney,
+  fmtExactMoney,
   fmtPct,
   openPopconfirmById,
   pnlClass,
@@ -100,25 +100,25 @@ export class KpiBoard {
 
   update(pnl) {
     this.currentNetInvested = pnl.net_invested || 0;
-    animateNumber(document.getElementById('kpiTotalAssets'), pnl.total_assets, v => fmtMoney(v, false));
-    animateNumber(document.getElementById('kpiHoldVal'), pnl.holdings_value, v => fmtMoney(v, false));
-    animateNumber(document.getElementById('kpiCashVal'), pnl.cash_total, v => fmtMoney(v, false));
-    animateNumber(document.getElementById('kpiNetInvested'), pnl.net_invested, v => fmtMoney(v, false));
+    animateNumber(document.getElementById('kpiTotalAssets'), pnl.total_assets, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiHoldVal'), pnl.holdings_value, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiCashVal'), pnl.cash_total, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiNetInvested'), pnl.net_invested, v => fmtExactMoney(v, false));
 
     const totEl = document.getElementById('kpiTotalPnl');
     totEl.className = 'kpi-value ' + pnlClass(pnl.total_pnl);
-    animateNumber(totEl, pnl.total_pnl, v => fmtMoney(v, true));
+    animateNumber(totEl, pnl.total_pnl, v => fmtExactMoney(v, true));
 
     const totPctEl = document.getElementById('kpiTotalPctBadge');
     totPctEl.className = 'num ' + pnlClass(pnl.total_pnl);
     animateNumber(totPctEl, pnl.total_pnl_pct, v => fmtPct(v, true));
 
     document.getElementById('kpiSinceLast').textContent =
-      `较上次保存变动：${fmtMoney(pnl.since_last_pnl, true)}`;
+      `较上次保存变动：${fmtExactMoney(pnl.since_last_pnl, true)}`;
 
     const dayEl = document.getElementById('kpiTodayPnl');
     dayEl.className = 'kpi-value ' + pnlClass(pnl.today_pnl);
-    animateNumber(dayEl, pnl.today_pnl, v => fmtMoney(v, true));
+    animateNumber(dayEl, pnl.today_pnl, v => fmtExactMoney(v, true));
 
     const dayPctEl = document.getElementById('kpiTodayPctBadge');
     dayPctEl.className = 'num ' + pnlClass(pnl.today_pnl);

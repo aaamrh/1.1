@@ -37,6 +37,8 @@ class StrategyDashboardApp {
     this.orderPanel = new OrderPanel({
       mount: document.getElementById('orderMount'),
       onConfirmProjected: payload => this.saveProjectedOrder(payload),
+      onCompletePendingWithdraw: (remCash, pendingAmt) => this.completePendingWithdraw(remCash, pendingAmt),
+      onCancelPendingWithdraw: () => this.cancelPendingWithdraw(),
     });
 
     this.records = new RecordsWindow({
@@ -60,7 +62,7 @@ class StrategyDashboardApp {
     if (accountCurve) {
       this.chart.update(accountCurve, this.benchmarkCurve);
     }
-    this.orderPanel.update(order, animateSteps);
+    this.orderPanel.update(order, this.portfolio, animateSteps);
     this.records.updateCompareRows(order.rows);
     this.records.updateHistory(this.portfolio ? this.portfolio.history : []);
   }
@@ -193,7 +195,14 @@ class StrategyDashboardApp {
     await this.computePlan(false);
   }
 
-  async saveProjectedOrder({ holdings, available_cash, net_invested_capital, push_git }) {
+  async saveProjectedOrder({
+    holdings,
+    available_cash,
+    net_invested_capital,
+    pending_withdrawal = 0.0,
+    custom_note = '',
+    push_git,
+  }) {
     const res = await fetch('/api/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -201,6 +210,8 @@ class StrategyDashboardApp {
         holdings,
         available_cash,
         net_invested_capital,
+        pending_withdrawal,
+        custom_note,
         record_snapshot: true,
         push_git,
       }),
@@ -214,6 +225,53 @@ class StrategyDashboardApp {
     this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
     this.ledger.updateHoldings(this.specs, this.portfolio.holdings, this.quotes);
     this.hud.showToast(syncNote);
+    await this.computePlan(false);
+  }
+
+  async completePendingWithdraw(remainingCash, pendingAmt) {
+    const currHoldings = this.portfolio ? this.portfolio.holdings : this.ledger.collectInputs().holdings;
+    const newNetInv = (this.portfolio ? this.portfolio.net_invested_capital : 0) - pendingAmt;
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: currHoldings,
+        available_cash: remainingCash,
+        net_invested_capital: newNetInv,
+        pending_withdrawal: 0.0,
+        record_snapshot: true,
+        push_git: true,
+      }),
+    });
+    const respData = await res.json();
+    this.portfolio = respData.portfolio;
+    if (respData.benchmark_curve) this.benchmarkCurve = respData.benchmark_curve;
+    closeAllPopconfirms();
+    this.ledger.setCashInputs(this.portfolio.available_cash, 0);
+    const syncNote = respData.git_sync ? respData.git_sync.message : '已完成银证取款销账';
+    this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
+    this.hud.showToast(syncNote);
+    await this.computePlan(false);
+  }
+
+  async cancelPendingWithdraw() {
+    const currHoldings = this.portfolio ? this.portfolio.holdings : this.ledger.collectInputs().holdings;
+    const currCash = this.portfolio ? this.portfolio.available_cash : 0;
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: currHoldings,
+        available_cash: currCash,
+        pending_withdrawal: 0.0,
+        record_snapshot: false,
+        push_git: true,
+      }),
+    });
+    const respData = await res.json();
+    this.portfolio = respData.portfolio;
+    closeAllPopconfirms();
+    this.hud.showToast('已取消待取款计划');
     await this.computePlan(false);
   }
 }

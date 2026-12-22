@@ -5,7 +5,12 @@ import os
 import threading
 import webbrowser
 from strategy.config import STRATEGY_REGISTRY, StrategyConfig
-from strategy.curves import build_account_profit_curve, build_benchmark_12y_curve
+from strategy.curves import (
+    build_account_profit_curve,
+    build_benchmark_12y_curve,
+    fetch_hs300_quote,
+    load_hs300_full_return_series,
+)
 from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, load_dataset_20yr
 from strategy.engine import BacktestResult, evaluate_period, run_backtest
 from strategy.portfolio import (
@@ -46,26 +51,48 @@ class StrategyWebContext:
         self.portfolio_path = portfolio_path
         self.use_live_quotes = use_live_quotes
         self.bt: BacktestResult = run_backtest(load_dataset_20yr(cache_dir), self.cfg)
+        self.hs300_rets = load_hs300_full_return_series(cache_dir)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
         self.latest_quotes: dict[str, QuoteItem] = fetch_quotes_with_cache_backup(
             self.cfg, self.cache_dir, use_live=self.use_live_quotes
         )
+        self.hs300_quote: QuoteItem = fetch_hs300_quote(self.cache_dir, use_live=self.use_live_quotes)
 
     def refresh_quotes(self) -> dict[str, QuoteItem]:
         self.latest_quotes = fetch_quotes_with_cache_backup(
             self.cfg, self.cache_dir, use_live=self.use_live_quotes
         )
+        self.hs300_quote = fetch_hs300_quote(self.cache_dir, use_live=self.use_live_quotes)
         return self.latest_quotes
 
     def reload_daily_dataset(self) -> None:
         self.bt = run_backtest(load_dataset_20yr(self.cache_dir), self.cfg)
+        self.hs300_rets = load_hs300_full_return_series(self.cache_dir)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
         self.refresh_quotes()
 
     def quotes_dict(self) -> dict[str, dict]:
         return {k: asdict(v) for k, v in self.latest_quotes.items()}
+
+    def build_curves_for_state(self, state) -> tuple[dict, dict]:
+        account_curve = build_account_profit_curve(
+            self.cfg,
+            state=state,
+            quotes=self.latest_quotes,
+            cache_dir=self.cache_dir,
+            hs300_quote=self.hs300_quote,
+            hs300_rets=self.hs300_rets,
+        )
+        ref_base = state.net_invested_capital if state.net_invested_capital > 0.0 else 10000.0
+        benchmark_curve = build_benchmark_12y_curve(
+            self.bt,
+            base_capital=ref_base,
+            cache_dir=self.cache_dir,
+            hs300_rets=self.hs300_rets,
+        )
+        return account_curve, benchmark_curve
 
     def get_state_payload(self) -> dict:
         self.refresh_quotes()
@@ -79,14 +106,7 @@ class StrategyWebContext:
             quotes=self.latest_quotes,
             cache_dir=self.cache_dir,
         )
-        account_curve = build_account_profit_curve(
-            self.cfg,
-            state=state,
-            quotes=self.latest_quotes,
-            cache_dir=self.cache_dir,
-        )
-        ref_base = state.net_invested_capital if state.net_invested_capital > 0.0 else 10000.0
-        benchmark_curve = build_benchmark_12y_curve(self.bt, base_capital=ref_base)
+        account_curve, benchmark_curve = self.build_curves_for_state(state)
         specs = [{"code": s.code, "name": s.name} for s in list_all_specs(self.cfg)]
         return {
             "version": self.cfg.version,
@@ -184,6 +204,8 @@ def create_http_server(
                     state=state,
                     quotes=ctx.latest_quotes,
                     cache_dir=ctx.cache_dir,
+                    hs300_quote=ctx.hs300_quote,
+                    hs300_rets=ctx.hs300_rets,
                 )
                 self._send_json(
                     {
@@ -199,6 +221,8 @@ def create_http_server(
                 exec_prices = {code: q.price for code, q in ctx.latest_quotes.items()}
                 raw_net = data.get("net_invested_capital")
                 net_arg = float(raw_net) if raw_net is not None else None
+                raw_pw = data.get("pending_withdrawal")
+                pw_arg = float(raw_pw) if raw_pw is not None else None
                 saved = save_portfolio(
                     ctx.cfg,
                     holdings=data.get("holdings", {}),
@@ -208,13 +232,14 @@ def create_http_server(
                     execution_prices=exec_prices,
                     cost_prices_override=data.get("cost_prices_override"),
                     record_snapshot=bool(data.get("record_snapshot", False)),
+                    pending_withdrawal=pw_arg,
+                    custom_note=str(data.get("custom_note", "")),
                 )
                 if bool(data.get("push_git", False)):
                     git_res = sync_portfolio_to_git(ctx.portfolio_path)
                 else:
                     git_res = GitSyncResult(synced=False, message="已保存至本地文件（未勾选 Git 推送）")
-                ref_base = saved.net_invested_capital if saved.net_invested_capital > 0.0 else 10000.0
-                benchmark_curve = build_benchmark_12y_curve(ctx.bt, base_capital=ref_base)
+                _, benchmark_curve = ctx.build_curves_for_state(saved)
                 self._send_json(
                     {
                         "portfolio": asdict(saved),

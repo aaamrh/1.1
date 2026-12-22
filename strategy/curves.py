@@ -1,8 +1,55 @@
+import os
+import numpy as np
 import pandas as pd
-from strategy.config import StrategyConfig
-from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, fetch_sina_close
+from strategy.config import AssetSpec, StrategyConfig
+from strategy.data import (
+    DEFAULT_CACHE_DIR,
+    QuoteItem,
+    fetch_live_quotes,
+    fetch_sina_close,
+    load_live_merged_ret,
+)
 from strategy.engine import BacktestResult
 from strategy.portfolio import PortfolioSnapshot, PortfolioState, list_all_specs
+
+HS300_SPEC = AssetSpec(code="510300", name="沪深300ETF", exchange_prefix="sh")
+
+
+def load_hs300_full_return_series(cache_dir: str = DEFAULT_CACHE_DIR) -> pd.Series:
+    p_idx = os.path.join(cache_dir, "idx_sh000300.csv")
+    r_etf = load_live_merged_ret("510300", "sh", cache_dir)
+    if not os.path.exists(p_idx):
+        return r_etf.sort_index()
+    df_idx = pd.read_csv(p_idx)
+    df_idx["d"] = pd.to_datetime(df_idx["date"]).astype("datetime64[ns]")
+    r_idx = df_idx.sort_values("d").drop_duplicates("d").set_index("d")["close"].pct_change().fillna(0.0)
+    all_dates = r_idx.index.union(r_etf.index).sort_values()
+    s1 = r_idx.reindex(all_dates).fillna(0.0)
+    s2 = r_etf.reindex(all_dates).fillna(0.0)
+    return pd.Series(
+        np.where(all_dates < pd.Timestamp("2012-06-01"), s1.values, s2.values),
+        index=all_dates,
+    )
+
+
+def fetch_hs300_quote(cache_dir: str = DEFAULT_CACHE_DIR, use_live: bool = True) -> QuoteItem:
+    if use_live:
+        live_map = fetch_live_quotes((HS300_SPEC,))
+        if "510300" in live_map:
+            return live_map["510300"]
+    s_close = fetch_sina_close("510300", "sh", cache_dir)
+    p = float(s_close.iloc[-1])
+    prev_p = float(s_close.iloc[-2]) if len(s_close) > 1 else p
+    chg = (p - prev_p) / prev_p if prev_p > 0.0 else 0.0
+    dt_str = s_close.index[-1].strftime("%Y-%m-%d") + " 15:00:00"
+    return QuoteItem(
+        code="510300",
+        name="沪深300ETF",
+        price=p,
+        prev_close=prev_p,
+        day_change_pct=chg,
+        quote_time=dt_str,
+    )
 
 
 def _load_raw_close_frame(
@@ -18,14 +65,14 @@ def _load_raw_close_frame(
     return pd.DataFrame(series_map).sort_index().ffill().dropna()
 
 
-def _compute_unitized_pct_series(points: list[dict]) -> None:
+def _compute_unitized_pct_series(points: list[dict], assets_key: str, pct_key: str) -> None:
     if not points:
         return
     nav = 1.0
     prev_assets = float(points[0]["net_invested"])
     prev_invested = float(points[0]["net_invested"])
     for idx, pt in enumerate(points):
-        curr_assets = float(pt["total_assets"])
+        curr_assets = float(pt[assets_key])
         curr_invested = float(pt["net_invested"])
         if idx == 0:
             denom = curr_invested if curr_invested > 0.0 else 1.0
@@ -37,7 +84,7 @@ def _compute_unitized_pct_series(points: list[dict]) -> None:
             if base > 0.0:
                 step_ret = (curr_assets - prev_assets - flow) / base
                 nav = nav * (1.0 + step_ret)
-        pt["pnl_pct"] = round(nav - 1.0, 6)
+        pt[pct_key] = round(nav - 1.0, 6)
         prev_assets = curr_assets
         prev_invested = curr_invested
 
@@ -64,6 +111,8 @@ def build_account_profit_curve(
     state: PortfolioState,
     quotes: dict[str, QuoteItem],
     cache_dir: str = DEFAULT_CACHE_DIR,
+    hs300_quote: QuoteItem | None = None,
+    hs300_rets: pd.Series | None = None,
 ) -> dict:
     specs = list_all_specs(cfg)
     live_holdings_val = sum(state.holdings.get(s.code, 0) * quotes[s.code].price for s in specs)
@@ -81,6 +130,9 @@ def build_account_profit_curve(
             "series": {"daily": [], "monthly": [], "yearly": []},
         }
 
+    q300 = hs300_quote if hs300_quote is not None else fetch_hs300_quote(cache_dir=cache_dir, use_live=False)
+    r300_series = hs300_rets if hs300_rets is not None else load_hs300_full_return_series(cache_dir)
+
     quote_stamp = max((quotes[s.code].quote_time for s in specs), default="")
     live_date = quote_stamp[:10] if len(quote_stamp) >= 10 else "最新日"
 
@@ -88,7 +140,6 @@ def build_account_profit_curve(
     first_date = snaps[0].saved_date[:10] if snaps and len(snaps[0].saved_date) >= 10 else live_date
     init_inv = round(snaps[0].net_invested, 2) if snaps else live_net_invested
 
-    # 严格按日度为单位（不生成日内分时节点）：起点为投入本金基准，其后每一交易日仅保留当日收盘/最新一个点
     daily_pts: list[dict] = [
         {
             "date": f"{first_date} 投入基准",
@@ -97,9 +148,15 @@ def build_account_profit_curve(
             "net_invested": init_inv,
             "pnl": 0.0,
             "pnl_pct": 0.0,
+            "hs300_assets": init_inv,
+            "hs300_pnl": 0.0,
+            "hs300_pnl_pct": 0.0,
             "note": "投入本金起算点",
         }
     ]
+
+    shadow_300_assets = init_inv
+    prev_inv_track = init_inv
 
     if first_date and first_date < live_date:
         close_df = _load_raw_close_frame(cfg, start_date=first_date, cache_dir=cache_dir)
@@ -110,6 +167,7 @@ def build_account_profit_curve(
         last_snap_date = sorted_snap_dates[-1] if sorted_snap_dates else first_date
 
         active_snap: PortfolioSnapshot | None = None
+        started_300 = False
         for dt_idx in close_df.index:
             d_str = dt_idx.strftime("%Y-%m-%d")
             if d_str >= live_date:
@@ -133,6 +191,15 @@ def build_account_profit_curve(
                 day_assets = round(active_snap.total_assets, 2)
                 day_inv = round(active_snap.net_invested, 2)
 
+            flow = day_inv - prev_inv_track
+            r_day_300 = float(r300_series.loc[dt_idx]) if (started_300 and dt_idx in r300_series.index) else 0.0
+            started_300 = True
+            shadow_300_assets = max(
+                0.0,
+                (shadow_300_assets + max(0.0, flow)) * (1.0 + r_day_300) + min(0.0, flow),
+            )
+            prev_inv_track = day_inv
+
             daily_pts.append(
                 {
                     "date": d_str,
@@ -141,9 +208,19 @@ def build_account_profit_curve(
                     "net_invested": day_inv,
                     "pnl": round(day_assets - day_inv, 2),
                     "pnl_pct": 0.0,
+                    "hs300_assets": round(shadow_300_assets, 2),
+                    "hs300_pnl": round(shadow_300_assets - day_inv, 2),
+                    "hs300_pnl_pct": 0.0,
                     "note": "当日收盘估值",
                 }
             )
+
+    flow_live = live_net_invested - prev_inv_track
+    r_live_300 = float(q300.day_change_pct)
+    shadow_300_live = round(
+        max(0.0, (shadow_300_assets + max(0.0, flow_live)) * (1.0 + r_live_300) + min(0.0, flow_live)),
+        2,
+    )
 
     daily_pts.append(
         {
@@ -153,10 +230,14 @@ def build_account_profit_curve(
             "net_invested": live_net_invested,
             "pnl": round(live_total_assets - live_net_invested, 2),
             "pnl_pct": 0.0,
+            "hs300_assets": shadow_300_live,
+            "hs300_pnl": round(shadow_300_live - live_net_invested, 2),
+            "hs300_pnl_pct": 0.0,
             "note": "当日最新估值",
         }
     )
-    _compute_unitized_pct_series(daily_pts)
+    _compute_unitized_pct_series(daily_pts, "total_assets", "pnl_pct")
+    _compute_unitized_pct_series(daily_pts, "hs300_assets", "hs300_pnl_pct")
 
     monthly_pts = _aggregate_daily_points(daily_pts, "monthly")
     yearly_pts = _aggregate_daily_points(daily_pts, "yearly")
@@ -172,13 +253,23 @@ def build_account_profit_curve(
     }
 
 
-def build_benchmark_12y_curve(bt: BacktestResult, base_capital: float = 10000.0) -> dict:
+def build_benchmark_12y_curve(
+    bt: BacktestResult,
+    base_capital: float = 10000.0,
+    cache_dir: str = DEFAULT_CACHE_DIR,
+    hs300_rets: pd.Series | None = None,
+) -> dict:
     ref_cap = round(base_capital if base_capital > 0.0 else 10000.0, 2)
     sub = bt.net_returns[bt.net_returns.index >= "2015-01-01"]
-    cum = (1.0 + sub).cumprod()
+    cum_strat = (1.0 + sub).cumprod()
 
-    def _to_points(series_nav: pd.Series, start_label: str, fmt_kind: str) -> list[dict]:
-        base_nav = float(series_nav.iloc[0]) if len(series_nav) > 0 else 1.0
+    r300_all = hs300_rets if hs300_rets is not None else load_hs300_full_return_series(cache_dir)
+    r300_sub = r300_all.reindex(sub.index).fillna(0.0)
+    cum_300 = (1.0 + r300_sub).cumprod()
+
+    def _to_points(s_strat: pd.Series, s_300: pd.Series, start_label: str, fmt_kind: str) -> list[dict]:
+        base_s = float(s_strat.iloc[0]) if len(s_strat) > 0 and fmt_kind == "daily_1y" else 1.0
+        base_h = float(s_300.iloc[0]) if len(s_300) > 0 and fmt_kind == "daily_1y" else 1.0
         pts: list[dict] = [
             {
                 "date": f"{start_label} 投入基准",
@@ -187,11 +278,15 @@ def build_benchmark_12y_curve(bt: BacktestResult, base_capital: float = 10000.0)
                 "net_invested": ref_cap,
                 "pnl": 0.0,
                 "pnl_pct": 0.0,
+                "hs300_assets": ref_cap,
+                "hs300_pnl": 0.0,
+                "hs300_pnl_pct": 0.0,
                 "note": f"按 ¥{ref_cap:,.0f} 本金起算",
             }
         ]
-        for dt_idx, raw_nav in series_nav.items():
-            rel_nav = float(raw_nav) / base_nav if fmt_kind == "daily_1y" else float(raw_nav)
+        for dt_idx in s_strat.index:
+            rel_s = float(s_strat.loc[dt_idx]) / base_s
+            rel_h = float(s_300.loc[dt_idx]) / base_h
             d_str = dt_idx.strftime("%Y-%m-%d")
             if fmt_kind == "daily_1y":
                 s_lbl = d_str[5:]
@@ -199,32 +294,40 @@ def build_benchmark_12y_curve(bt: BacktestResult, base_capital: float = 10000.0)
                 s_lbl = d_str[:7]
             else:
                 s_lbl = d_str[:4]
-            assets = round(ref_cap * rel_nav, 2)
+            assets_s = round(ref_cap * rel_s, 2)
+            assets_h = round(ref_cap * rel_h, 2)
             pts.append(
                 {
                     "date": d_str,
                     "short_label": s_lbl,
-                    "total_assets": assets,
+                    "total_assets": assets_s,
                     "net_invested": ref_cap,
-                    "pnl": round(assets - ref_cap, 2),
-                    "pnl_pct": round(rel_nav - 1.0, 6),
-                    "note": "策略历史复利净值",
+                    "pnl": round(assets_s - ref_cap, 2),
+                    "pnl_pct": round(rel_s - 1.0, 6),
+                    "hs300_assets": assets_h,
+                    "hs300_pnl": round(assets_h - ref_cap, 2),
+                    "hs300_pnl_pct": round(rel_h - 1.0, 6),
+                    "note": "历史复利对比",
                 }
             )
         return pts
 
-    # 日维度展示近1年约243个交易日，月维度展示近12年144个月，年维度展示近12年逐年表现
-    recent_1y = cum.iloc[-245:] if len(cum) > 245 else cum
-    monthly = cum.groupby([cum.index.year, cum.index.month]).tail(1)
-    if cum.index[-1] not in monthly.index:
-        monthly = pd.concat([monthly, cum.iloc[[-1]]])
-    yearly = cum.groupby(cum.index.year).tail(1)
-    if cum.index[-1] not in yearly.index:
-        yearly = pd.concat([yearly, cum.iloc[[-1]]])
+    recent_1y_s = cum_strat.iloc[-245:] if len(cum_strat) > 245 else cum_strat
+    recent_1y_h = cum_300.reindex(recent_1y_s.index)
 
-    daily_pts = _to_points(recent_1y, recent_1y.index[0].strftime("%Y-%m-%d")[5:], "daily_1y")
-    monthly_pts = _to_points(monthly, "2015-01", "monthly")
-    yearly_pts = _to_points(yearly, "2015", "yearly")
+    monthly_s = cum_strat.groupby([cum_strat.index.year, cum_strat.index.month]).tail(1)
+    if cum_strat.index[-1] not in monthly_s.index:
+        monthly_s = pd.concat([monthly_s, cum_strat.iloc[[-1]]])
+    monthly_h = cum_300.reindex(monthly_s.index)
+
+    yearly_s = cum_strat.groupby(cum_strat.index.year).tail(1)
+    if cum_strat.index[-1] not in yearly_s.index:
+        yearly_s = pd.concat([yearly_s, cum_strat.iloc[[-1]]])
+    yearly_h = cum_300.reindex(yearly_s.index)
+
+    daily_pts = _to_points(recent_1y_s, recent_1y_h, recent_1y_s.index[0].strftime("%Y-%m-%d")[5:], "daily_1y")
+    monthly_pts = _to_points(monthly_s, monthly_h, "2015-01", "monthly")
+    yearly_pts = _to_points(yearly_s, yearly_h, "2015", "yearly")
 
     return {
         "has_data": True,
