@@ -106,6 +106,129 @@ def _aggregate_daily_points(daily_pts: list[dict], period: str) -> list[dict]:
     return [dict(origin)] + [bucket_map[k] for k in bucket_order]
 
 
+def build_profit_calendar(daily_pts: list[dict]) -> dict:
+    if not daily_pts or len(daily_pts) < 2:
+        return {"months": {}, "month_keys": [], "years": []}
+
+    months_map: dict[str, dict] = {}
+    years_map: dict[str, dict] = {}
+
+    prev_assets = float(daily_pts[0]["total_assets"])
+    prev_inv = float(daily_pts[0]["net_invested"])
+
+    for pt in daily_pts[1:]:
+        d_str = str(pt["date"])[:10]
+        if len(d_str) < 10 or "-" not in d_str:
+            continue
+        curr_assets = float(pt["total_assets"])
+        curr_inv = float(pt["net_invested"])
+        flow = curr_inv - prev_inv
+        day_pnl = round((curr_assets - prev_assets) - flow, 2)
+        denom = prev_assets + max(0.0, flow)
+        day_ret = (day_pnl / denom) if denom > 0.0 else 0.0
+
+        prev_assets = curr_assets
+        prev_inv = curr_inv
+
+        ym = d_str[:7]
+        yy = d_str[:4]
+        dd = int(d_str[8:10])
+        mm = int(d_str[5:7])
+
+        if ym not in months_map:
+            months_map[ym] = {
+                "month": ym,
+                "year": yy,
+                "month_num": mm,
+                "pnl": 0.0,
+                "nav_factor": 1.0,
+                "win_days": 0,
+                "loss_days": 0,
+                "days": {},
+            }
+        m_obj = months_map[ym]
+        m_obj["pnl"] = round(m_obj["pnl"] + day_pnl, 2)
+        m_obj["nav_factor"] = m_obj["nav_factor"] * (1.0 + day_ret)
+        if day_pnl > 0.005:
+            m_obj["win_days"] += 1
+        elif day_pnl < -0.005:
+            m_obj["loss_days"] += 1
+        m_obj["days"][str(dd)] = {
+            "date": d_str,
+            "day": dd,
+            "pnl": day_pnl,
+            "pnl_pct": round(day_ret, 6),
+            "total_assets": curr_assets,
+        }
+
+        if yy not in years_map:
+            years_map[yy] = {
+                "year": yy,
+                "pnl": 0.0,
+                "nav_factor": 1.0,
+            }
+        y_obj = years_map[yy]
+        y_obj["pnl"] = round(y_obj["pnl"] + day_pnl, 2)
+        y_obj["nav_factor"] = y_obj["nav_factor"] * (1.0 + day_ret)
+
+    month_keys = sorted(months_map.keys())
+    clean_months: dict[str, dict] = {}
+    for mk in month_keys:
+        mo = months_map[mk]
+        clean_months[mk] = {
+            "month": mo["month"],
+            "year": mo["year"],
+            "month_num": mo["month_num"],
+            "pnl": mo["pnl"],
+            "pnl_pct": round(mo["nav_factor"] - 1.0, 6),
+            "win_days": mo["win_days"],
+            "loss_days": mo["loss_days"],
+            "days": mo["days"],
+        }
+
+    clean_years: list[dict] = []
+    for yk in sorted(years_map.keys()):
+        yo = years_map[yk]
+        y_months = []
+        for m_idx in range(1, 13):
+            mk = f"{yk}-{m_idx:02d}"
+            if mk in clean_months:
+                cm = clean_months[mk]
+                y_months.append(
+                    {
+                        "month_num": m_idx,
+                        "key": mk,
+                        "has_data": True,
+                        "pnl": cm["pnl"],
+                        "pnl_pct": cm["pnl_pct"],
+                    }
+                )
+            else:
+                y_months.append(
+                    {
+                        "month_num": m_idx,
+                        "key": mk,
+                        "has_data": False,
+                        "pnl": 0.0,
+                        "pnl_pct": 0.0,
+                    }
+                )
+        clean_years.append(
+            {
+                "year": yk,
+                "pnl": yo["pnl"],
+                "pnl_pct": round(yo["nav_factor"] - 1.0, 6),
+                "months": y_months,
+            }
+        )
+
+    return {
+        "months": clean_months,
+        "month_keys": month_keys,
+        "years": clean_years,
+    }
+
+
 def build_account_profit_curve(
     cfg: StrategyConfig,
     state: PortfolioState,
@@ -128,6 +251,7 @@ def build_account_profit_curve(
             "has_data": False,
             "points": [],
             "series": {"daily": [], "monthly": [], "yearly": []},
+            "calendar": {"months": {}, "month_keys": [], "years": []},
         }
 
     q300 = hs300_quote if hs300_quote is not None else fetch_hs300_quote(cache_dir=cache_dir, use_live=False)
@@ -241,6 +365,7 @@ def build_account_profit_curve(
 
     monthly_pts = _aggregate_daily_points(daily_pts, "monthly")
     yearly_pts = _aggregate_daily_points(daily_pts, "yearly")
+    cal_data = build_profit_calendar(daily_pts)
 
     return {
         "has_data": True,
@@ -250,6 +375,7 @@ def build_account_profit_curve(
             "monthly": monthly_pts,
             "yearly": yearly_pts,
         },
+        "calendar": cal_data,
     }
 
 
@@ -326,8 +452,10 @@ def build_benchmark_12y_curve(
     yearly_h = cum_300.reindex(yearly_s.index)
 
     daily_pts = _to_points(recent_1y_s, recent_1y_h, recent_1y_s.index[0].strftime("%Y-%m-%d")[5:], "daily_1y")
+    full_12y_daily_pts = _to_points(cum_strat, cum_300, "2015-01-01", "monthly")
     monthly_pts = _to_points(monthly_s, monthly_h, "2015-01", "monthly")
     yearly_pts = _to_points(yearly_s, yearly_h, "2015", "yearly")
+    bench_calendar = build_profit_calendar(full_12y_daily_pts)
 
     return {
         "has_data": True,
@@ -338,4 +466,5 @@ def build_benchmark_12y_curve(
             "monthly": monthly_pts,
             "yearly": yearly_pts,
         },
+        "calendar": bench_calendar,
     }

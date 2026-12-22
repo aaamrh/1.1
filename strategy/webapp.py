@@ -12,6 +12,7 @@ from strategy.curves import (
     load_hs300_full_return_series,
 )
 from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, load_dataset_20yr
+from strategy.dividends import evaluate_account_dividends, load_all_etf_dividend_events
 from strategy.engine import BacktestResult, evaluate_period, run_backtest
 from strategy.portfolio import (
     DEFAULT_PORTFOLIO_PATH,
@@ -20,6 +21,7 @@ from strategy.portfolio import (
     fetch_quotes_with_cache_backup,
     list_all_specs,
     load_portfolio,
+    record_dividend_into_portfolio,
     save_portfolio,
     sync_portfolio_to_git,
 )
@@ -52,6 +54,7 @@ class StrategyWebContext:
         self.use_live_quotes = use_live_quotes
         self.bt: BacktestResult = run_backtest(load_dataset_20yr(cache_dir), self.cfg)
         self.hs300_rets = load_hs300_full_return_series(cache_dir)
+        self.dividend_events = load_all_etf_dividend_events(self.cfg, cache_dir)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
         self.latest_quotes: dict[str, QuoteItem] = fetch_quotes_with_cache_backup(
@@ -69,9 +72,15 @@ class StrategyWebContext:
     def reload_daily_dataset(self) -> None:
         self.bt = run_backtest(load_dataset_20yr(self.cache_dir), self.cfg)
         self.hs300_rets = load_hs300_full_return_series(self.cache_dir)
+        self.dividend_events = load_all_etf_dividend_events(self.cfg, self.cache_dir)
         self.m12 = evaluate_period(self.bt, "2015-01-01", "2026-12-31", "12y")
         self.m20 = evaluate_period(self.bt, "2007-01-04", "2026-12-31", "20y")
         self.refresh_quotes()
+
+    def build_dividend_status(self, state) -> dict:
+        quote_stamp = max((q.quote_time for q in self.latest_quotes.values()), default="")
+        as_of_dt = quote_stamp[:10] if len(quote_stamp) >= 10 else self.bt.prices.index[-1].strftime("%Y-%m-%d")
+        return evaluate_account_dividends(self.dividend_events, state, as_of_date=as_of_dt)
 
     def quotes_dict(self) -> dict[str, dict]:
         return {k: asdict(v) for k, v in self.latest_quotes.items()}
@@ -121,6 +130,7 @@ class StrategyWebContext:
             "initial_order": order.to_dict(),
             "account_curve": account_curve,
             "benchmark_curve": benchmark_curve,
+            "dividend_status": self.build_dividend_status(state),
         }
 
 
@@ -213,6 +223,35 @@ def create_http_server(
                         "portfolio": asdict(state),
                         "order": order.to_dict(),
                         "account_curve": account_curve,
+                        "dividend_status": ctx.build_dividend_status(state),
+                    }
+                )
+                return
+            if self.path == "/api/claim_dividend":
+                data = self._read_json_body()
+                exec_prices = {code: q.price for code, q in ctx.latest_quotes.items()}
+                saved = record_dividend_into_portfolio(
+                    ctx.cfg,
+                    code=str(data["code"]),
+                    ex_date=str(data["ex_date"]),
+                    pay_date=str(data.get("pay_date", data["ex_date"])),
+                    shares=int(data.get("shares", 0)),
+                    per_share_cash=float(data.get("per_share_cash", 0.0)),
+                    amount=float(data["amount"]),
+                    execution_prices=exec_prices,
+                    path=ctx.portfolio_path,
+                    event_id=str(data.get("event_id", "")),
+                    note=str(data.get("note", "")),
+                )
+                if bool(data.get("push_git", True)):
+                    git_res = sync_portfolio_to_git(ctx.portfolio_path)
+                else:
+                    git_res = GitSyncResult(synced=False, message="分红已记录至本地账本")
+                self._send_json(
+                    {
+                        "portfolio": asdict(saved),
+                        "git_sync": asdict(git_res),
+                        "dividend_status": ctx.build_dividend_status(saved),
                     }
                 )
                 return

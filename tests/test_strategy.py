@@ -10,12 +10,16 @@ from strategy import (
     V1_0_CONFIG,
     build_account_profit_curve,
     build_benchmark_12y_curve,
+    build_profit_calendar,
     build_rebalance_order,
+    evaluate_account_dividends,
     evaluate_period,
     fetch_live_quotes,
     generate_execution_plan,
+    load_all_etf_dividend_events,
     load_dataset_20yr,
     load_portfolio,
+    record_dividend_into_portfolio,
     run_backtest,
     save_portfolio,
     sync_portfolio_to_git,
@@ -442,6 +446,92 @@ class TestV10Strategy(unittest.TestCase):
             self.assertIn("银证转出取款 ¥30,000.00", saved_after_w.history[-1].trade_summary)
             curve_after_w = build_account_profit_curve(V1_0_CONFIG, saved_after_w, quotes)
             self.assertAlmostEqual(curve_after_w["points"][-1]["pnl"], saved_after_w.history[-1].total_pnl, places=1)
+
+    def test_official_dividend_ledger_and_profit_calendar(self) -> None:
+        events = load_all_etf_dividend_events(V1_0_CONFIG)
+        ev_511220 = [e for e in events if e.code == "511220"]
+        self.assertGreater(len(ev_511220), 20)
+        latest_ev = ev_511220[-1]
+        self.assertEqual(latest_ev.ex_date, "2026-12-17")
+        self.assertAlmostEqual(latest_ev.per_share_cash, 0.1853, places=4)
+
+        specs = list_all_specs(V1_0_CONFIG)
+        quotes = fetch_live_quotes(specs)
+        exec_prices = {c: q.price for c, q in quotes.items()}
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p_file = os.path.join(tmpdir, "portfolio.json")
+            state0 = save_portfolio(
+                V1_0_CONFIG,
+                holdings={"512890": 1200, "159915": 0, "518880": 0, "511220": 800},
+                available_cash=500.0,
+                path=p_file,
+                net_invested_capital=10000.0,
+                execution_prices=exec_prices,
+                record_snapshot=True,
+            )
+            # 模拟历史快照发生在权益登记日之前（2026-12-10），验证自动精确算出 800 * 0.1853 = 148.24 元待入账分红
+            state0.history[0].saved_date = "2026-12-10 14:55:00"
+            with open(p_file, "w", encoding="utf-8") as f:
+                from dataclasses import asdict
+                json.dump(asdict(state0), f, ensure_ascii=False, indent=2)
+            reloaded = load_portfolio(V1_0_CONFIG, p_file)
+
+            div_status = evaluate_account_dividends(events, reloaded, as_of_date="2026-12-22")
+            self.assertEqual(len(div_status["pending_to_claim"]), 1)
+            pending_item = div_status["pending_to_claim"][0]
+            self.assertEqual(pending_item["code"], "511220")
+            self.assertEqual(pending_item["shares"], 800)
+            self.assertAlmostEqual(pending_item["amount"], 148.24, places=2)
+
+            # 确认入账：可用现金自动增加 148.24 元，累计净投入本金保持 10000.00 元不变，且重复调用幂等不重记
+            after_claim = record_dividend_into_portfolio(
+                V1_0_CONFIG,
+                code=pending_item["code"],
+                ex_date=pending_item["ex_date"],
+                pay_date=pending_item["pay_date"],
+                shares=pending_item["shares"],
+                per_share_cash=pending_item["per_share_cash"],
+                amount=pending_item["amount"],
+                execution_prices=exec_prices,
+                path=p_file,
+                event_id=pending_item["event_id"],
+            )
+            self.assertAlmostEqual(after_claim.available_cash, 648.24, places=2)
+            self.assertAlmostEqual(after_claim.net_invested_capital, 10000.0, places=2)
+            self.assertEqual(len(after_claim.claimed_dividends), 1)
+
+            dup_claim = record_dividend_into_portfolio(
+                V1_0_CONFIG,
+                code=pending_item["code"],
+                ex_date=pending_item["ex_date"],
+                pay_date=pending_item["pay_date"],
+                shares=pending_item["shares"],
+                per_share_cash=pending_item["per_share_cash"],
+                amount=pending_item["amount"],
+                execution_prices=exec_prices,
+                path=p_file,
+                event_id=pending_item["event_id"],
+            )
+            self.assertAlmostEqual(dup_claim.available_cash, 648.24, places=2)
+            self.assertEqual(len(dup_claim.claimed_dividends), 1)
+
+        # 验证盈亏日历：新转入本金 5000 元当天，单日盈亏只统计真实涨跌，不把 5000 元本金误算为当日收益
+        sample_daily = [
+            {"date": "2026-12-01 基准", "total_assets": 10000.0, "net_invested": 10000.0},
+            {"date": "2026-12-01", "total_assets": 10025.0, "net_invested": 10000.0},
+            {"date": "2026-12-02", "total_assets": 15015.0, "net_invested": 15000.0},
+        ]
+        cal = build_profit_calendar(sample_daily)
+        self.assertIn("2026-12", cal["months"])
+        m_dec = cal["months"]["2026-12"]
+        self.assertAlmostEqual(m_dec["days"]["1"]["pnl"], 25.0, places=2)
+        self.assertAlmostEqual(m_dec["days"]["2"]["pnl"], -10.0, places=2)
+        self.assertAlmostEqual(m_dec["pnl"], 15.0, places=2)
+        self.assertEqual(m_dec["win_days"], 1)
+        self.assertEqual(m_dec["loss_days"], 1)
+        self.assertEqual(len(cal["years"]), 1)
+        self.assertAlmostEqual(cal["years"][0]["pnl"], 15.0, places=2)
 
 
 if __name__ == "__main__":

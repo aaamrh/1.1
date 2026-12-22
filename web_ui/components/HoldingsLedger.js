@@ -48,7 +48,7 @@ export class HoldingsLedger {
                 <label for="cashInput">账上当前可用现金（元）</label>
               </div>
               <input type="number" id="cashInput" min="0" step="10" value="0">
-              <div class="cash-field-note">收到ETF现金分红直接改此处，试算自动再投入</div>
+              <div class="cash-field-note">与券商可用现金保持一致；分红由系统按公告单独精确入账</div>
             </div>
             <div class="cash-field" id="flowCashField" style="background:var(--royal-soft);">
               <div class="cash-field-head">

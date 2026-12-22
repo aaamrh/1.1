@@ -1,4 +1,5 @@
 import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
+import { ProfitCalendar } from './ProfitCalendar.js';
 
 const COLOR_ABOVE = '#E5483B';  // 高于投入本金：暖朱红
 const COLOR_BELOW = '#219B67';  // 低于投入本金：翡翠绿
@@ -7,9 +8,11 @@ const COLOR_HS300 = '#7356DF';  // 同期沪深300对比曲线：柔和紫罗兰
 export class ProfitChart {
   constructor({ mount }) {
     this.mount = mount;
-    this.periodMode = 'daily';
-    this.sourceMode = 'account';
-    this.metricMode = 'amount';
+    this.displayTab = 'curve';   // 'curve' (走势曲线) | 'calendar' (盈亏日历)
+    this.periodMode = 'daily';   // 曲线模式: 'daily' | 'monthly' | 'yearly'
+    this.calScope = 'month';     // 日历模式: 'month' (月历每日) | 'year' (年历每年)
+    this.sourceMode = 'account'; // 'account' | 'benchmark12y'
+    this.metricMode = 'amount';  // 'amount' | 'pct'
     this.showHs300 = false;
     this.userToggledHs300 = false;
     this.accountCurve = null;
@@ -30,13 +33,20 @@ export class ProfitChart {
               <span class="win-dot dot-y"></span>
               <span class="win-dot dot-g"></span>
             </div>
-            <span class="win-title">收益走势曲线</span>
+            <div class="seg-group" id="displayTabGroup">
+              <button type="button" class="seg-btn active" data-dtab="curve">收益曲线</button>
+              <button type="button" class="seg-btn" data-dtab="calendar">盈亏日历</button>
+            </div>
           </div>
           <div class="chart-toolbar">
             <div class="seg-group" id="chartPeriodGroup">
               <button type="button" class="seg-btn active" data-period="daily">日</button>
               <button type="button" class="seg-btn" data-period="monthly">月</button>
               <button type="button" class="seg-btn" data-period="yearly">年</button>
+            </div>
+            <div class="seg-group" id="calScopeGroup" style="display:none;">
+              <button type="button" class="seg-btn active" data-cscope="month">月历</button>
+              <button type="button" class="seg-btn" data-cscope="year">年历</button>
             </div>
             <div class="seg-group" id="chartSourceGroup">
               <button type="button" class="seg-btn active" data-src="account">我的账户</button>
@@ -48,7 +58,8 @@ export class ProfitChart {
             </div>
           </div>
         </div>
-        <div class="win-body" style="padding:12px 16px 14px;">
+
+        <div class="win-body" id="curveViewBody" style="padding:12px 16px 14px;">
           <div class="chart-summary-row">
             <div class="chart-legend">
               <span class="legend-item"><span class="legend-swatch" style="background:${COLOR_ABOVE};"></span>高于本金</span>
@@ -65,8 +76,45 @@ export class ProfitChart {
             <div class="chart-tooltip" id="chartTooltip"></div>
           </div>
         </div>
+
+        <div class="win-body tab-pane-anim" id="calendarViewBody" style="display:none; padding:12px 16px 14px;"></div>
       </div>
     `;
+
+    this.calendar = new ProfitCalendar({
+      mount: document.getElementById('calendarViewBody'),
+    });
+    this.calendar.onJumpToMonthView = () => {
+      this.calScope = 'month';
+      document.querySelectorAll('#calScopeGroup .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-cscope') === 'month');
+      });
+    };
+
+    document.getElementById('displayTabGroup').addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-dtab]');
+      if (!btn) return;
+      this.displayTab = btn.getAttribute('data-dtab');
+      document.querySelectorAll('#displayTabGroup .seg-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      const isCal = this.displayTab === 'calendar';
+      document.getElementById('curveViewBody').style.display = isCal ? 'none' : 'block';
+      document.getElementById('calendarViewBody').style.display = isCal ? 'block' : 'none';
+      document.getElementById('chartPeriodGroup').style.display = isCal ? 'none' : 'inline-flex';
+      document.getElementById('calScopeGroup').style.display = isCal ? 'inline-flex' : 'none';
+      this.refreshActiveView();
+    });
+
+    document.getElementById('calScopeGroup').addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cscope]');
+      if (!btn) return;
+      this.calScope = btn.getAttribute('data-cscope');
+      document.querySelectorAll('#calScopeGroup .seg-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      this.calendar.setMode({ viewKind: this.calScope, metricMode: this.metricMode });
+    });
 
     document.getElementById('chartPeriodGroup').addEventListener('click', ev => {
       const btn = ev.target.closest('[data-period]');
@@ -89,7 +137,7 @@ export class ProfitChart {
         this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
       }
       this.syncHs300Ui();
-      this.draw();
+      this.refreshActiveView();
     });
 
     document.getElementById('chartMetricGroup').addEventListener('click', ev => {
@@ -103,7 +151,7 @@ export class ProfitChart {
         this.showHs300 = (this.sourceMode === 'benchmark12y' || this.metricMode === 'pct');
       }
       this.syncHs300Ui();
-      this.draw();
+      this.refreshActiveView();
     });
 
     document.getElementById('toggleHs300Chk').addEventListener('change', ev => {
@@ -122,13 +170,24 @@ export class ProfitChart {
     if (chk) chk.checked = this.showHs300;
   }
 
+  refreshActiveView() {
+    const srcObj = this.sourceMode === 'benchmark12y' ? this.benchmarkCurve : this.accountCurve;
+    if (this.displayTab === 'calendar') {
+      this.calendar.metricMode = this.metricMode;
+      this.calendar.viewKind = this.calScope;
+      this.calendar.setData(srcObj ? srcObj.calendar : null);
+    } else {
+      this.draw();
+    }
+  }
+
   update(accountCurve, benchmarkCurve) {
     this.accountCurve = accountCurve;
     if (benchmarkCurve) {
       this.benchmarkCurve = benchmarkCurve;
     }
     this.syncHs300Ui();
-    this.draw();
+    this.refreshActiveView();
   }
 
   getActivePoints() {
@@ -148,7 +207,7 @@ export class ProfitChart {
     if (!pts || pts.length === 0) {
       headline.textContent = '尚无日度记录';
       svg.innerHTML = `
-        <text x="300" y="102" text-anchor="middle" fill="#66615B" font-size="13" font-weight="800">
+        <text x="300" y="102" text-anchor="middle" fill="#625D56" font-size="13" font-weight="800">
           确认建仓后自动按【日 / 月 / 年】生成本金分界红绿收益曲线
         </text>
       `;
@@ -208,7 +267,7 @@ export class ProfitChart {
         : `${tv > 0.004 ? '+' : ''}${tv.toFixed(2)}%`;
       gridHtml += `
         <line x1="${padL}" y1="${ty.toFixed(1)}" x2="${W - padR}" y2="${ty.toFixed(1)}" stroke="#EAE4DA" stroke-width="1"/>
-        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#66615B" font-size="10.5" font-weight="700">${label}</text>
+        <text x="${padL - 7}" y="${(ty + 4).toFixed(1)}" text-anchor="end" fill="#625D56" font-size="10.5" font-weight="700">${label}</text>
       `;
     }
 
@@ -233,7 +292,7 @@ export class ProfitChart {
       const cx = xOf(idx);
       const anchor = idx === 0 ? 'start' : (idx === pts.length - 1 ? 'end' : 'middle');
       xLabelsHtml += `
-        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#66615B" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
+        <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" fill="#625D56" font-size="10.5" font-weight="700">${pts[idx].short_label}</text>
       `;
     });
 
@@ -251,7 +310,7 @@ export class ProfitChart {
         ? this.coords.map(c => `<circle cx="${c.x.toFixed(2)}" cy="${c.hy.toFixed(2)}" r="2.8" fill="#FFFFFF" stroke="${COLOR_HS300}" stroke-width="1.6"/>`).join('')
         : `<circle cx="${lastC.x.toFixed(2)}" cy="${lastC.hy.toFixed(2)}" r="3.4" fill="${COLOR_HS300}"/>`;
       hs300LayerHtml = `
-        <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="1.8" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+        <polyline points="${hsPts}" fill="none" stroke="${COLOR_HS300}" stroke-width="1.9" stroke-dasharray="5 3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
         ${hsCircles}
       `;
     }
@@ -276,12 +335,12 @@ export class ProfitChart {
           <rect x="0" y="${zeroY.toFixed(2)}" width="${W}" height="${(H - zeroY).toFixed(2)}"/>
         </clipPath>
         <linearGradient id="gradAboveRed" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${COLOR_ABOVE}" stop-opacity="0.22"/>
+          <stop offset="0%" stop-color="${COLOR_ABOVE}" stop-opacity="0.24"/>
           <stop offset="100%" stop-color="${COLOR_ABOVE}" stop-opacity="0.02"/>
         </linearGradient>
         <linearGradient id="gradBelowGreen" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${COLOR_BELOW}" stop-opacity="0.02"/>
-          <stop offset="100%" stop-color="${COLOR_BELOW}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${COLOR_BELOW}" stop-opacity="0.24"/>
         </linearGradient>
       </defs>
       ${gridHtml}
@@ -303,7 +362,7 @@ export class ProfitChart {
   }
 
   handleHover(ev) {
-    if (!this.coords || this.coords.length === 0) return;
+    if (this.displayTab !== 'curve' || !this.coords || this.coords.length === 0) return;
     const stage = document.getElementById('chartStage');
     const rect = stage.getBoundingClientRect();
     const relX = ((ev.clientX - rect.left) / rect.width) * this.svgW;
@@ -349,7 +408,7 @@ export class ProfitChart {
     const excessPct = p.pnl_pct - hsPct;
     const hsRowsHtml = this.showHs300
       ? `
-        <div class="chart-tt-row"><span>同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
+        <div class="chart-tt-row"><span style="color:${COLOR_HS300};">同期沪深300</span><strong class="${pnlClass(hsPnl)}">${fmtExactMoney(hsPnl, true)} (${fmtPct(hsPct, true)})</strong></div>
         <div class="chart-tt-row"><span>跑赢沪深300</span><strong class="${pnlClass(excessAmt)}">${fmtExactMoney(excessAmt, true)} (${fmtPct(excessPct, true)})</strong></div>
       `
       : '';

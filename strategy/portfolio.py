@@ -6,6 +6,7 @@ import subprocess
 from strategy.advisor import generate_execution_plan
 from strategy.config import AssetSpec, StrategyConfig
 from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, fetch_live_quotes, fetch_sina_close
+from strategy.dividends import ClaimedDividend
 from strategy.engine import BacktestResult
 
 DEFAULT_PORTFOLIO_PATH = os.path.join(
@@ -35,6 +36,7 @@ class PortfolioState:
     history: list[PortfolioSnapshot] = field(default_factory=list)
     updated_at: str = ""
     pending_withdrawal: float = 0.0
+    claimed_dividends: list[ClaimedDividend] = field(default_factory=list)
 
 
 @dataclass
@@ -128,6 +130,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
             history=[],
             updated_at="",
             pending_withdrawal=0.0,
+            claimed_dividends=[],
         )
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -158,6 +161,22 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
     ]
     updated = str(raw.get("updated_at", ""))
     pending_w = round(max(0.0, float(raw.get("pending_withdrawal", 0.0))), 2)
+    divs_raw = raw.get("claimed_dividends", [])
+    claimed_divs = [
+        ClaimedDividend(
+            event_id=str(d.get("event_id", "")),
+            code=str(d.get("code", "")),
+            name=str(d.get("name", "")),
+            ex_date=str(d.get("ex_date", "")),
+            pay_date=str(d.get("pay_date", "")),
+            shares=int(d.get("shares", 0)),
+            per_share_cash=float(d.get("per_share_cash", 0.0)),
+            amount=round(float(d.get("amount", 0.0)), 2),
+            claimed_at=str(d.get("claimed_at", "")),
+            note=str(d.get("note", "")),
+        )
+        for d in divs_raw
+    ]
     return PortfolioState(
         holdings=merged_h,
         available_cash=cash,
@@ -166,6 +185,7 @@ def load_portfolio(cfg: StrategyConfig, path: str = DEFAULT_PORTFOLIO_PATH) -> P
         history=hist,
         updated_at=updated,
         pending_withdrawal=pending_w,
+        claimed_dividends=claimed_divs,
     )
 
 
@@ -268,10 +288,64 @@ def save_portfolio(
         history=hist,
         updated_at=stamp,
         pending_withdrawal=eff_pending_w,
+        claimed_dividends=list(prev.claimed_dividends),
     )
     with open(path, "w", encoding="utf-8") as f:
         json.dump(asdict(state), f, ensure_ascii=False, indent=2)
     return state
+
+
+def record_dividend_into_portfolio(
+    cfg: StrategyConfig,
+    code: str,
+    ex_date: str,
+    pay_date: str,
+    shares: int,
+    per_share_cash: float,
+    amount: float,
+    execution_prices: dict[str, float],
+    path: str = DEFAULT_PORTFOLIO_PATH,
+    event_id: str = "",
+    note: str = "",
+) -> PortfolioState:
+    prev = load_portfolio(cfg, path)
+    specs_map = {s.code: s.name for s in list_all_specs(cfg)}
+    etf_name = specs_map.get(code, code)
+    eff_id = event_id if event_id else f"{code}_{ex_date}_{len(prev.claimed_dividends) + 1}"
+    if any(c.event_id == eff_id for c in prev.claimed_dividends):
+        return prev
+
+    clean_amt = round(max(0.0, float(amount)), 2)
+    new_cash = round(prev.available_cash + clean_amt, 2)
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    new_div = ClaimedDividend(
+        event_id=eff_id,
+        code=code,
+        name=etf_name,
+        ex_date=ex_date,
+        pay_date=pay_date,
+        shares=max(0, int(shares)),
+        per_share_cash=round(float(per_share_cash), 6),
+        amount=clean_amt,
+        claimed_at=stamp,
+        note=note or "现金分红入账",
+    )
+
+    updated_state = save_portfolio(
+        cfg,
+        holdings=prev.holdings,
+        available_cash=new_cash,
+        path=path,
+        net_invested_capital=prev.net_invested_capital,
+        execution_prices=execution_prices,
+        record_snapshot=True,
+        custom_note=f"现金分红入账 {code}{etf_name} +¥{clean_amt:.2f}",
+    )
+    updated_state.claimed_dividends = list(prev.claimed_dividends) + [new_div]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(asdict(updated_state), f, ensure_ascii=False, indent=2)
+    return updated_state
 
 
 @dataclass
@@ -583,7 +657,11 @@ def build_rebalance_order(
                 headline = f"账上现有现金充足，无需卖出ETF，直接银证转账转出 ¥{withdraw_amt:,.2f}"
             else:
                 status = "WITHDRAW_SELL"
-                headline = f"取款减仓方案：请先按清单卖出释放现金，随后银证转账取出 ¥{withdraw_amt:,.2f}"
+                shortfall = max(0.0, withdraw_amt - existing_cash)
+                headline = (
+                    f"减仓取款规划：计划取款 ¥{withdraw_amt:,.2f}（当前可用现金 ¥{existing_cash:,.2f}，"
+                    f"需先按下方清单卖出减仓补足 ¥{shortfall:,.2f}）"
+                )
     elif holdings_val == 0.0:
         usable_cap = total_cap / (1.0 + fee_rate)
         for s in specs:

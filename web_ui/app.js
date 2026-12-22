@@ -12,6 +12,7 @@ class StrategyDashboardApp {
     this.quotes = {};
     this.portfolio = null;
     this.benchmarkCurve = null;
+    this.dividendStatus = null;
 
     this.hud = new HudBar({
       noticeMount: document.getElementById('hudNoticeMount'),
@@ -39,11 +40,14 @@ class StrategyDashboardApp {
       onConfirmProjected: payload => this.saveProjectedOrder(payload),
       onCompletePendingWithdraw: (remCash, pendingAmt) => this.completePendingWithdraw(remCash, pendingAmt),
       onCancelPendingWithdraw: () => this.cancelPendingWithdraw(),
+      onClaimOfficialDividend: dv => this.claimDividend(dv),
+      onCashMismatchWarning: msg => this.hud.showToast(msg),
     });
 
     this.records = new RecordsWindow({
       mount: document.getElementById('recordsMount'),
       onConfirmCostPrice: (code, val) => this.saveCostPrice(code, val),
+      onManualRecordDividend: dv => this.claimDividend(dv),
     });
 
     document.addEventListener('click', () => closeAllPopconfirms());
@@ -62,9 +66,10 @@ class StrategyDashboardApp {
     if (accountCurve) {
       this.chart.update(accountCurve, this.benchmarkCurve);
     }
-    this.orderPanel.update(order, this.portfolio, animateSteps);
+    this.orderPanel.update(order, this.portfolio, this.dividendStatus, animateSteps);
     this.records.updateCompareRows(order.rows);
     this.records.updateHistory(this.portfolio ? this.portfolio.history : []);
+    this.records.updateDividends(this.dividendStatus);
   }
 
   async init() {
@@ -74,6 +79,7 @@ class StrategyDashboardApp {
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
     this.benchmarkCurve = data.benchmark_curve;
+    this.dividendStatus = data.dividend_status;
 
     document.getElementById('verText').textContent = data.version;
     document.getElementById('metricsBadge').textContent =
@@ -100,6 +106,7 @@ class StrategyDashboardApp {
     const data = await res.json();
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
+    if (data.dividend_status) this.dividendStatus = data.dividend_status;
     this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
     this.applyOrderView(data.order, data.account_curve, animateSteps);
   }
@@ -117,10 +124,38 @@ class StrategyDashboardApp {
     const data = await res.json();
     this.quotes = data.quotes;
     this.portfolio = data.portfolio;
+    if (data.dividend_status) this.dividendStatus = data.dividend_status;
     this.ledger.updateHoldings(this.specs, payload.holdings, this.quotes);
     this.applyOrderView(data.order, data.account_curve, false);
     this.hud.setRefreshBusy(false);
     if (!silent) this.hud.showToast('已刷新盘口最新价格与盈亏');
+  }
+
+  async claimDividend(dv) {
+    const res = await fetch('/api/claim_dividend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event_id: dv.event_id || '',
+        code: dv.code,
+        ex_date: dv.ex_date,
+        pay_date: dv.pay_date,
+        shares: dv.shares || 0,
+        per_share_cash: dv.per_share_cash || 0,
+        amount: dv.amount,
+        note: dv.note || '官方现金分红入账',
+        push_git: true,
+      }),
+    });
+    const respData = await res.json();
+    this.portfolio = respData.portfolio;
+    this.dividendStatus = respData.dividend_status;
+    closeAllPopconfirms();
+    this.ledger.setCashInputs(this.portfolio.available_cash, 0);
+    const syncNote = respData.git_sync ? respData.git_sync.message : '现金分红已入账';
+    this.ledger.setSavedStamp(`${syncNote}（时间：${this.portfolio.updated_at}）`);
+    this.hud.showToast(`已入账分红 +¥${Number(dv.amount).toFixed(2)}`);
+    await this.computePlan(false);
   }
 
   async saveBaseInvested(cleanVal) {
