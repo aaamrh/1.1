@@ -170,11 +170,13 @@ class TestV10Strategy(unittest.TestCase):
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as resp_html:
                 html_text = resp_html.read().decode("utf-8")
-                self.assertIn("盈亏与月度操作台", html_text)
+                self.assertIn("<title>10%</title>", html_text)
+                self.assertIn('10<span class="accent">%</span>', html_text)
                 self.assertIn("1分钟自动刷新", html_text)
 
             for mod_path in (
                 "/static/app.js",
+                "/static/components/KpiBoard.js",
                 "/static/components/ProfitChart.js",
                 "/static/components/HudBar.js",
                 "/static/styles/components.css",
@@ -430,6 +432,26 @@ class TestV10Strategy(unittest.TestCase):
             )
             self.assertAlmostEqual(staged_w.pending_withdrawal, 30000.0, places=2)
             self.assertAlmostEqual(staged_w.net_invested_capital, 100000.0, places=2)
+
+            # 关键回归校验：T日减仓回款 30000 元躺在 available_cash 期间，再次生成操作单绝不可把锁定的 30000 元算进买入单
+            while_locked_order = build_rebalance_order(
+                self.bt,
+                holdings=staged_w.holdings,
+                available_cash=staged_w.available_cash,
+                added_capital=0.0,
+                saved_state=staged_w,
+                quotes=quotes,
+            )
+            self.assertAlmostEqual(while_locked_order.locked_cash, 30000.0, places=2)
+            self.assertAlmostEqual(while_locked_order.investable_cash, big_w.projected_cash, places=2)
+            self.assertEqual(while_locked_order.status, "HOLD_NO_ACTION")
+            self.assertEqual(len(while_locked_order.buys), 0)
+            self.assertEqual(len(while_locked_order.sells), 0)
+            self.assertAlmostEqual(
+                while_locked_order.pnl.total_assets,
+                while_locked_order.holdings_value + cash_on_broker_t0,
+                places=2,
+            )
 
             # 3b) T+1 第二步：次日完成银证转出销账，同步扣减账上现金与累计净投入本金，待办归零
             saved_after_w = save_portfolio(

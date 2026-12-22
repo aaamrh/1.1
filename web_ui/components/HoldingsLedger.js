@@ -22,7 +22,7 @@ export class HoldingsLedger {
     this.onConfirmManualSave = onConfirmManualSave;
     this.specs = [];
     this.quotes = {};
-    this.flowDirection = 'in';
+    this.lockedCash = 0;
     this.renderShell();
   }
 
@@ -39,27 +39,17 @@ export class HoldingsLedger {
           <span class="win-spacer"></span>
         </div>
         <div class="win-body">
-          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在下方“新增转入金额”填入投入本金即可。</div>
+          <div class="hint-bar" id="savedStamp">首次建仓保持股数为 0，在上方总资产卡片点【+转入】填入投入本金即可。</div>
           <div id="holdingsInputs"></div>
 
-          <div class="cash-grid">
+          <div class="cash-single-box">
             <div class="cash-field">
               <div class="cash-field-head">
                 <label for="cashInput">账上当前可用现金（元）</label>
+                <span style="font-size:11px; font-weight:700; color:var(--muted);">转入或取款请用上方总资产卡片【+转入 / −转出】</span>
               </div>
               <input type="number" id="cashInput" min="0" step="10" value="0">
-              <div class="cash-field-note">与券商可用现金保持一致；分红由系统按公告单独精确入账</div>
-            </div>
-            <div class="cash-field" id="flowCashField" style="background:var(--royal-soft);">
-              <div class="cash-field-head">
-                <label for="addedCapInput" id="flowFieldLabel">新增转入金额</label>
-                <div class="flow-toggle" id="flowToggleGroup">
-                  <button type="button" class="flow-btn active-in" data-flow="in">+转入</button>
-                  <button type="button" class="flow-btn" data-flow="out">−取款</button>
-                </div>
-              </div>
-              <input type="number" id="addedCapInput" min="0" step="100" value="0">
-              <div class="cash-field-note" id="flowFieldNote">发工资新转入证券账户的本金，无变动填 0</div>
+              <div class="cash-field-note" id="cashFieldNote">与券商可用资金保持一致；分红由系统按公告自动提醒入账</div>
             </div>
           </div>
 
@@ -82,14 +72,10 @@ export class HoldingsLedger {
       </div>
     `;
 
-    document.getElementById('flowToggleGroup').addEventListener('click', ev => {
-      const btn = ev.target.closest('[data-flow]');
-      if (!btn) return;
-      this.setFlowDirection(btn.getAttribute('data-flow'));
+    document.getElementById('cashInput').addEventListener('input', () => {
+      this.refreshCashNote();
+      this.onFormEdited();
     });
-
-    document.getElementById('cashInput').addEventListener('input', () => this.onFormEdited());
-    document.getElementById('addedCapInput').addEventListener('input', () => this.onFormEdited());
     document.getElementById('planBtn').addEventListener('click', async () => {
       if (!this.onComputePlan) return;
       const btn = document.getElementById('planBtn');
@@ -106,8 +92,8 @@ export class HoldingsLedger {
         .filter(sp => curr.holdings[sp.code] > 0)
         .map(sp => `${sp.code} ${curr.holdings[sp.code]}股`);
       const desc = heldParts.length > 0
-        ? `即将保存：${heldParts.join('、')}，剩余现金 ¥${Math.max(0, curr.available_cash + curr.added_capital).toFixed(2)}。`
-        : `即将保存为空仓状态，剩余现金 ¥${Math.max(0, curr.available_cash + curr.added_capital).toFixed(2)}。`;
+        ? `即将保存：${heldParts.join('、')}，账上可用现金 ¥${curr.available_cash.toFixed(2)}。`
+        : `即将保存为空仓状态，账上可用现金 ¥${curr.available_cash.toFixed(2)}。`;
       document.getElementById('manualSaveSummary').textContent = desc;
       openPopconfirmById('manualSavePopBox');
     });
@@ -125,33 +111,24 @@ export class HoldingsLedger {
     document.getElementById('savedStamp').textContent = text;
   }
 
-  setFlowDirection(dir) {
-    this.flowDirection = dir === 'out' ? 'out' : 'in';
-    const isOut = this.flowDirection === 'out';
-    const field = document.getElementById('flowCashField');
-    const lbl = document.getElementById('flowFieldLabel');
-    const note = document.getElementById('flowFieldNote');
-    field.style.background = isOut ? 'var(--amber-soft)' : 'var(--royal-soft)';
-    lbl.textContent = isOut ? '计划取款金额' : '新增转入金额';
-    note.textContent = isOut
-      ? '拟从证券账户取回银行卡的金额，现金不够时自动算减仓'
-      : '发工资新转入证券账户的本金，无变动填 0';
-
-    document.querySelectorAll('#flowToggleGroup .flow-btn').forEach(b => {
-      const bDir = b.getAttribute('data-flow');
-      b.classList.toggle('active-in', !isOut && bDir === 'in');
-      b.classList.toggle('active-out', isOut && bDir === 'out');
-    });
+  setCashInputs(availableCash, lockedCash = 0) {
+    this.lockedCash = Math.max(0, Number(lockedCash) || 0);
+    document.getElementById('cashInput').value = availableCash;
+    this.refreshCashNote();
   }
 
-  setCashInputs(availableCash, addedCapital = 0) {
-    document.getElementById('cashInput').value = availableCash;
-    if (addedCapital < 0) {
-      this.setFlowDirection('out');
-      document.getElementById('addedCapInput').value = Math.abs(addedCapital);
+  refreshCashNote() {
+    const noteEl = document.getElementById('cashFieldNote');
+    const raw = parseFloat(document.getElementById('cashInput').value || '0');
+    const cashVal = isNaN(raw) || raw < 0 ? 0 : raw;
+    if (this.lockedCash > 0.01) {
+      const freeVal = Math.max(0, cashVal - this.lockedCash);
+      noteEl.style.color = '#7C4D00';
+      noteEl.textContent =
+        `其中 ¥${this.lockedCash.toFixed(2)} 已锁定待银证转出（不参与买股计算），当前可投资金 ¥${freeVal.toFixed(2)}`;
     } else {
-      this.setFlowDirection('in');
-      document.getElementById('addedCapInput').value = addedCapital;
+      noteEl.style.color = 'var(--muted)';
+      noteEl.textContent = '与券商可用资金保持一致；分红由系统按公告自动提醒入账';
     }
   }
 
@@ -265,13 +242,10 @@ export class HoldingsLedger {
       holdings[sp.code] = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
     });
     const cashRaw = parseFloat(document.getElementById('cashInput').value || '0');
-    const addRaw = parseFloat(document.getElementById('addedCapInput').value || '0');
-    const cleanMag = isNaN(addRaw) || addRaw < 0 ? 0 : addRaw;
-    const signedAdd = this.flowDirection === 'out' ? -cleanMag : cleanMag;
     return {
       holdings,
       available_cash: isNaN(cashRaw) || cashRaw < 0 ? 0 : cashRaw,
-      added_capital: signedAdd,
+      added_capital: 0,
     };
   }
 }

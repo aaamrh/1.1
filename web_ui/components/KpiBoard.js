@@ -9,23 +9,90 @@ import {
 } from '../utils/format.js';
 
 export class KpiBoard {
-  constructor({ mount, onConfirmBaseInvested }) {
+  constructor({
+    mount,
+    onConfirmBaseInvested,
+    onDepositCash,
+    onDirectWithdrawCash,
+    onPlanSellWithdraw,
+    onCompleteLockedWithdraw,
+    onCancelLockedWithdraw,
+  }) {
     this.mount = mount;
     this.onConfirmBaseInvested = onConfirmBaseInvested;
+    this.onDepositCash = onDepositCash;
+    this.onDirectWithdrawCash = onDirectWithdrawCash;
+    this.onPlanSellWithdraw = onPlanSellWithdraw;
+    this.onCompleteLockedWithdraw = onCompleteLockedWithdraw;
+    this.onCancelLockedWithdraw = onCancelLockedWithdraw;
+
     this.currentNetInvested = 0;
+    this.currentHoldingsVal = 0;
+    this.currentCashTotal = 0;
+    this.currentInvestableCash = 0;
+    this.currentLockedCash = 0;
     this.renderShell();
   }
 
   renderShell() {
     this.mount.innerHTML = `
       <div class="kpi-grid" id="kpiGridRoot">
-        <div class="kpi-card">
+        <div class="kpi-card" id="kpiAssetCard">
           <div class="kpi-label">
             <span>账户当前总资产</span>
-            <span>市值 + 现金</span>
+            <span class="kpi-actions">
+              <button type="button" class="kpi-act-btn act-in" id="openDepositPopBtn">+转入</button>
+              <button type="button" class="kpi-act-btn act-out" id="openWithdrawPopBtn">−转出</button>
+            </span>
           </div>
           <div class="kpi-value" id="kpiTotalAssets">¥0.00</div>
-          <div class="kpi-sub">持仓市值 <span id="kpiHoldVal">¥0.00</span> · 可用资金 <span id="kpiCashVal">¥0.00</span></div>
+          <div class="kpi-sub">
+            持仓 <span id="kpiHoldVal">¥0.00</span> · 可投资金 <span id="kpiCashVal">¥0.00</span>
+            <span id="kpiLockedWrap" style="display:none;"> · <span class="locked-cash-tag" id="kpiLockedVal">待转出锁定 ¥0.00</span></span>
+          </div>
+
+          <div class="popconfirm pop-top-left" id="depositPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:332px;">
+            <div class="popconfirm-title">银证转入资金（银行卡 → 证券账户）</div>
+            <div class="popconfirm-desc" id="depositPopDesc">转入金额将直接累加至账上可投资金与累计净投入本金：</div>
+            <input type="number" id="depositAmtInput" min="0.01" step="100" placeholder="输入转入金额（元）" style="width:100%; text-align:left; margin-bottom:8px;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
+              <input type="checkbox" id="depositPushGitChk" checked style="accent-color:var(--royal);">
+              <span>同时 git commit & push 同步至远程仓库</span>
+            </label>
+            <div class="popconfirm-actions">
+              <button type="button" class="btn-mini btn-mini-cancel" id="cancelDepositPopBtn">取消</button>
+              <button type="button" class="btn-mini btn-mini-ok" id="okDepositPopBtn">确定转入入账</button>
+            </div>
+          </div>
+
+          <div class="popconfirm pop-top-left" id="withdrawPopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px); width:342px;">
+            <div id="withdrawFreshView">
+              <div class="popconfirm-title">银证转出 / 取款（证券账户 → 银行卡）</div>
+              <input type="number" id="withdrawAmtInput" min="0.01" step="100" placeholder="输入计划取款金额（元）" style="width:100%; text-align:left; margin-bottom:7px;">
+              <div class="popconfirm-desc" id="withdrawModeHint" style="margin-bottom:8px;"></div>
+              <label id="directWithdrawGitRow" style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
+                <input type="checkbox" id="withdrawPushGitChk" checked style="accent-color:var(--royal);">
+                <span>同时 git commit & push 同步至远程仓库</span>
+              </label>
+              <div class="popconfirm-actions">
+                <button type="button" class="btn-mini btn-mini-cancel" id="cancelWithdrawPopBtn">取消</button>
+                <button type="button" class="btn-mini btn-mini-ok" id="confirmWithdrawActionBtn">生成减仓取款单</button>
+              </div>
+            </div>
+
+            <div id="withdrawLockedView" style="display:none;">
+              <div class="popconfirm-title" id="lockedPopTitle">待完成银证转出</div>
+              <div class="popconfirm-desc" id="lockedPopDesc"></div>
+              <input type="number" id="kpiAfterLockedCashInput" min="0" step="0.01" style="width:100%; text-align:left; margin-bottom:8px;">
+              <div class="popconfirm-actions" style="justify-content:space-between;">
+                <button type="button" class="btn-mini btn-mini-cancel" id="kpiReleaseLockBtn">取消锁定计划</button>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn-mini btn-mini-cancel" id="closeLockedPopBtn">关闭</button>
+                  <button type="button" class="btn-mini btn-mini-ok" id="kpiFinishLockBtn">确认已转出</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="kpi-card" id="kpiBaseCard">
@@ -67,7 +134,78 @@ export class KpiBoard {
       </div>
     `;
 
+    document.getElementById('depositPopBox').addEventListener('click', ev => ev.stopPropagation());
+    document.getElementById('withdrawPopBox').addEventListener('click', ev => ev.stopPropagation());
     document.getElementById('basePopBox').addEventListener('click', ev => ev.stopPropagation());
+
+    document.getElementById('openDepositPopBtn').addEventListener('click', ev => {
+      ev.stopPropagation();
+      document.getElementById('depositAmtInput').value = '';
+      document.getElementById('depositPopDesc').textContent =
+        `转入后直接归入可投资金（当前 ${fmtExactMoney(this.currentInvestableCash)}）并同步增加累计净本金：`;
+      openPopconfirmById('depositPopBox');
+    });
+    document.getElementById('cancelDepositPopBtn').addEventListener('click', () => closeAllPopconfirms());
+    document.getElementById('okDepositPopBtn').addEventListener('click', async () => {
+      const val = parseFloat(document.getElementById('depositAmtInput').value || '0');
+      if (isNaN(val) || val <= 0) return;
+      const wantPush = document.getElementById('depositPushGitChk').checked;
+      const btn = document.getElementById('okDepositPopBtn');
+      if (this.onDepositCash) {
+        setButtonBusy(btn, true, '转入中...');
+        await this.onDepositCash(val, wantPush);
+        setButtonBusy(btn, false);
+      }
+    });
+
+    document.getElementById('openWithdrawPopBtn').addEventListener('click', ev => {
+      ev.stopPropagation();
+      this.prepareWithdrawPop();
+      openPopconfirmById('withdrawPopBox');
+    });
+    document.getElementById('withdrawAmtInput').addEventListener('input', () => this.refreshWithdrawHint());
+    document.getElementById('cancelWithdrawPopBtn').addEventListener('click', () => closeAllPopconfirms());
+    document.getElementById('closeLockedPopBtn').addEventListener('click', () => closeAllPopconfirms());
+
+    document.getElementById('confirmWithdrawActionBtn').addEventListener('click', async () => {
+      const raw = parseFloat(document.getElementById('withdrawAmtInput').value || '0');
+      const maxFree = this.currentHoldingsVal + this.currentInvestableCash;
+      if (isNaN(raw) || raw <= 0 || maxFree <= 0) return;
+      const amt = Math.min(raw, maxFree);
+      const btn = document.getElementById('confirmWithdrawActionBtn');
+      if (amt <= this.currentInvestableCash + 0.005) {
+        const wantPush = document.getElementById('withdrawPushGitChk').checked;
+        if (this.onDirectWithdrawCash) {
+          setButtonBusy(btn, true, '扣减中...');
+          await this.onDirectWithdrawCash(amt, wantPush);
+          setButtonBusy(btn, false);
+        }
+      } else if (this.onPlanSellWithdraw) {
+        setButtonBusy(btn, true, '核算中...');
+        await this.onPlanSellWithdraw(amt);
+        setButtonBusy(btn, false);
+      }
+    });
+
+    document.getElementById('kpiFinishLockBtn').addEventListener('click', async () => {
+      const rem = parseFloat(document.getElementById('kpiAfterLockedCashInput').value || '0');
+      const btn = document.getElementById('kpiFinishLockBtn');
+      if (this.onCompleteLockedWithdraw) {
+        setButtonBusy(btn, true, '销账中...');
+        await this.onCompleteLockedWithdraw(isNaN(rem) || rem < 0 ? 0 : rem, this.currentLockedCash);
+        setButtonBusy(btn, false);
+      }
+    });
+
+    document.getElementById('kpiReleaseLockBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('kpiReleaseLockBtn');
+      if (this.onCancelLockedWithdraw) {
+        setButtonBusy(btn, true, '取消中...');
+        await this.onCancelLockedWithdraw();
+        setButtonBusy(btn, false);
+      }
+    });
+
     document.getElementById('openBasePopBtn').addEventListener('click', ev => {
       ev.stopPropagation();
       document.getElementById('overrideInvestedInput').value = this.currentNetInvested.toFixed(2);
@@ -86,12 +224,90 @@ export class KpiBoard {
     });
   }
 
-  update(pnl) {
-    this.currentNetInvested = pnl.net_invested || 0;
-    animateNumber(document.getElementById('kpiTotalAssets'), pnl.total_assets, v => fmtExactMoney(v, false));
-    animateNumber(document.getElementById('kpiHoldVal'), pnl.holdings_value, v => fmtExactMoney(v, false));
-    animateNumber(document.getElementById('kpiCashVal'), pnl.cash_total, v => fmtExactMoney(v, false));
-    animateNumber(document.getElementById('kpiNetInvested'), pnl.net_invested, v => fmtExactMoney(v, false));
+  prepareWithdrawPop() {
+    const freshView = document.getElementById('withdrawFreshView');
+    const lockedView = document.getElementById('withdrawLockedView');
+    if (this.currentLockedCash > 0.01) {
+      freshView.style.display = 'none';
+      lockedView.style.display = 'block';
+      const afterCash = Math.max(0, this.currentCashTotal - this.currentLockedCash);
+      document.getElementById('lockedPopTitle').textContent =
+        `待完成银证转出：${fmtExactMoney(this.currentLockedCash)}`;
+      document.getElementById('lockedPopDesc').textContent =
+        `该笔资金已从可投资金中隔离锁定（账上总现金 ${fmtExactMoney(this.currentCashTotal)}）。在券商APP转回银行卡后，核对剩余现金并确认销账：`;
+      document.getElementById('kpiAfterLockedCashInput').value = afterCash.toFixed(2);
+    } else {
+      lockedView.style.display = 'none';
+      freshView.style.display = 'block';
+      document.getElementById('withdrawAmtInput').value = '';
+      this.refreshWithdrawHint();
+    }
+  }
+
+  refreshWithdrawHint() {
+    const raw = parseFloat(document.getElementById('withdrawAmtInput').value || '0');
+    const hintEl = document.getElementById('withdrawModeHint');
+    const gitRow = document.getElementById('directWithdrawGitRow');
+    const btn = document.getElementById('confirmWithdrawActionBtn');
+    const maxFree = this.currentHoldingsVal + this.currentInvestableCash;
+
+    if (isNaN(raw) || raw <= 0) {
+      hintEl.style.color = 'var(--muted)';
+      hintEl.textContent =
+        `当前可投资金 ${fmtExactMoney(this.currentInvestableCash)}，可提取上限 ${fmtExactMoney(maxFree)}。`;
+      gitRow.style.display = 'none';
+      btn.textContent = '下一步';
+      return;
+    }
+
+    const amt = Math.min(raw, maxFree);
+    if (amt <= this.currentInvestableCash + 0.005) {
+      hintEl.style.color = '#0F6944';
+      hintEl.textContent =
+        `可投资金充足（${fmtExactMoney(this.currentInvestableCash)}），无需卖出持仓。在券商银证转出后点确认，直接扣减可投资金与累计净本金。`;
+      gitRow.style.display = 'flex';
+      btn.textContent = '已转出回银行卡，确认扣减';
+    } else {
+      const shortfall = Math.max(0, amt - this.currentInvestableCash);
+      hintEl.style.color = '#7C4D00';
+      hintEl.textContent =
+        `超出可投资金 ${fmtExactMoney(this.currentInvestableCash)}，需减仓补足 ${fmtExactMoney(shortfall)}。点击下方在右侧生成减仓单（卖后确认自动锁定该笔待取款，不重算入买单）。`;
+      gitRow.style.display = 'none';
+      btn.textContent = '生成减仓取款单（试算）';
+    }
+  }
+
+  update(pnl, actualAvailableCash = null, trialWithdrawAmt = 0) {
+    // 试算减仓单尚未成交前，左上角看板保持展示当前证券账户的现有总资产、可投资金与净本金
+    const restoreOffset = trialWithdrawAmt > 0 ? trialWithdrawAmt : 0;
+    const dispHold = pnl.holdings_value || 0;
+    const dispLocked = pnl.locked_cash || 0;
+    const dispCashTotal = (trialWithdrawAmt > 0 && actualAvailableCash !== null)
+      ? actualAvailableCash
+      : (pnl.cash_total || 0);
+    const dispAssets = trialWithdrawAmt > 0 ? (dispHold + dispCashTotal) : (pnl.total_assets || 0);
+    const dispNetInv = (pnl.net_invested || 0) + restoreOffset;
+    const dispInvestable = Math.max(0, dispCashTotal - dispLocked);
+
+    this.currentNetInvested = dispNetInv;
+    this.currentHoldingsVal = dispHold;
+    this.currentCashTotal = dispCashTotal;
+    this.currentInvestableCash = dispInvestable;
+    this.currentLockedCash = dispLocked;
+
+    animateNumber(document.getElementById('kpiTotalAssets'), dispAssets, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiHoldVal'), dispHold, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiCashVal'), dispInvestable, v => fmtExactMoney(v, false));
+    animateNumber(document.getElementById('kpiNetInvested'), dispNetInv, v => fmtExactMoney(v, false));
+
+    const lockedWrap = document.getElementById('kpiLockedWrap');
+    const lockedVal = document.getElementById('kpiLockedVal');
+    if (dispLocked > 0.01) {
+      lockedWrap.style.display = 'inline';
+      lockedVal.textContent = `待转出锁定 ${fmtExactMoney(dispLocked)}`;
+    } else {
+      lockedWrap.style.display = 'none';
+    }
 
     const totEl = document.getElementById('kpiTotalPnl');
     totEl.className = 'kpi-value ' + pnlClass(pnl.total_pnl);

@@ -15,6 +15,7 @@ export class OrderPanel {
     onCancelPendingWithdraw,
     onClaimOfficialDividend,
     onCashMismatchWarning,
+    onExitWithdrawTrial,
   }) {
     this.mount = mount;
     this.onConfirmProjected = onConfirmProjected;
@@ -22,6 +23,7 @@ export class OrderPanel {
     this.onCancelPendingWithdraw = onCancelPendingWithdraw;
     this.onClaimOfficialDividend = onClaimOfficialDividend;
     this.onCashMismatchWarning = onCashMismatchWarning;
+    this.onExitWithdrawTrial = onExitWithdrawTrial;
     this.lastOrder = null;
     this.renderShell();
   }
@@ -138,6 +140,12 @@ export class OrderPanel {
     if (order.status === 'EMPTY') {
       html += `<div class="status-banner status-warn${e0}">${order.headline}</div>`;
       box.innerHTML = html;
+      const exitBtn = document.getElementById('exitWithdrawTrialBtn');
+      if (exitBtn) {
+        exitBtn.addEventListener('click', () => {
+          if (this.onExitWithdrawTrial) this.onExitWithdrawTrial();
+        });
+      }
       this.bindPendingEvents(portfolioState, pendingW, savedCash);
       this.bindDividendEvents(pendingDivs);
       return;
@@ -149,10 +157,11 @@ export class OrderPanel {
 
     html += `<div class="status-banner ${bCls}${e0}">${order.headline}</div>`;
 
-    // 当计划取款金额大于现有可用现金时，直观展示三项资金构成与各持仓减仓分配规则
+    // 当计划取款金额大于现有可投资金时，直观展示三项资金构成与各持仓减仓分配规则
     if (order.status === 'WITHDRAW_SELL') {
       const wAmt = Math.abs(order.added_capital);
-      const shortfall = Math.max(0, wAmt - order.available_cash);
+      const freeCash = order.investable_cash !== undefined ? order.investable_cash : order.available_cash;
+      const shortfall = Math.max(0, wAmt - freeCash);
       html += `
         <div class="withdraw-plan-strip${e1}">
           <div>
@@ -160,12 +169,15 @@ export class OrderPanel {
             <div class="wp-cell-val">${fmtExactMoney(wAmt)}</div>
           </div>
           <div>
-            <div class="wp-cell-label">2. 先用账上可用现金</div>
-            <div class="wp-cell-val">${fmtExactMoney(order.available_cash)}</div>
+            <div class="wp-cell-label">2. 先用账上可投资金</div>
+            <div class="wp-cell-val">${fmtExactMoney(freeCash)}</div>
           </div>
-          <div>
-            <div class="wp-cell-label">3. 需减仓卖出补足缺口</div>
-            <div class="wp-cell-val pnl-up">${fmtExactMoney(shortfall)}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <div>
+              <div class="wp-cell-label">3. 需减仓卖出补足缺口</div>
+              <div class="wp-cell-val pnl-up">${fmtExactMoney(shortfall)}</div>
+            </div>
+            <button type="button" class="btn btn-secondary" id="exitWithdrawTrialBtn">退出试算</button>
           </div>
         </div>
       `;
@@ -191,7 +203,7 @@ export class OrderPanel {
       });
       if (order.status === 'WITHDRAW_SELL') {
         html += `<div style="font-size:12px; font-weight:700; color:var(--muted); margin-top:6px;">
-          闭环流程：① 今日按上方清单卖出后点【第一步：确认已卖出减仓】，卖股所得先进入账上可用现金（与券商可用现金保持一致）；② 下一交易日（T+1）资金可取后，在券商银证转出并点第二步销账。
+          闭环流程：① 今日按上方清单卖出后点【第一步：确认已卖出减仓】，回笼资金自动进入“待转出锁定”（生成操作单不会把该笔待取款重算入买单）；② 下一交易日（T+1）在券商银证转出后点确认销账。
         </div>`;
       }
       html += `</div>`;
@@ -232,11 +244,11 @@ export class OrderPanel {
       html += `
       <div class="commit-footer${e3}">
         <div style="font-size:12.5px; font-weight:700;">
-          卖后账上可用现金将增至约 <strong>${fmtExactMoney(cashOnBrokerToday)}</strong>（明日转出 ${fmtExactMoney(withdrawMag)} 后留存 <strong>${fmtExactMoney(order.projected_cash)}</strong>）
+          卖后锁定待转出 <strong>${fmtExactMoney(withdrawMag)}</strong>，剩余可投资金约 <strong>${fmtExactMoney(Math.max(0, order.projected_cash - (order.locked_cash || 0)))}</strong>
         </div>
         <div class="withdraw-btn-group">
           <button type="button" class="btn btn-secondary" id="openCommitPopBtn">已卖完且已转出（事后补录）</button>
-          <button type="button" class="btn btn-mint" id="openStageSellPopBtn">第一步：确认已卖出减仓（同步可用现金）</button>
+          <button type="button" class="btn btn-mint" id="openStageSellPopBtn">第一步：确认已卖出减仓（锁定待转出资金）</button>
         </div>
 
         <div class="popconfirm" id="stageSellPopBox">
@@ -269,6 +281,12 @@ export class OrderPanel {
       </div>`;
 
       box.innerHTML = html;
+      const exitBtn = document.getElementById('exitWithdrawTrialBtn');
+      if (exitBtn) {
+        exitBtn.addEventListener('click', () => {
+          if (this.onExitWithdrawTrial) this.onExitWithdrawTrial();
+        });
+      }
       this.bindPendingEvents(portfolioState, pendingW, savedCash);
       this.bindDividendEvents(pendingDivs);
       this.bindStandardCommitPop(order);
