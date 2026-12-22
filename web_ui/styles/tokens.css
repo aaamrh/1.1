@@ -11,9 +11,9 @@
   --input-bg: #FFFFFF;
   --disabled-bg: #F2EDE4;
   --disabled-border: #DAD2C5;
-  --held-row-bg: #FFF9EC;
-  --held-tr-bg: #FAF6EE;
-  --row-hover-bg: #FAF6EE;
+  --held-row-bg: transparent;
+  --held-tr-bg: transparent;
+  --row-hover-bg: #FAF7F2;
   --pill-active-bg: #1A1A1A;
   --pill-active-fg: #FFFFFF;
 
@@ -59,9 +59,9 @@
   --input-bg: #161921;
   --disabled-bg: #181C25;
   --disabled-border: #2F3545;
-  --held-row-bg: rgba(242, 188, 56, 0.09);
-  --held-tr-bg: rgba(242, 188, 56, 0.06);
-  --row-hover-bg: #252B39;
+  --held-row-bg: rgba(255, 255, 255, 0.03);
+  --held-tr-bg: rgba(255, 255, 255, 0.025);
+  --row-hover-bg: #232834;
   --pill-active-bg: #ECE7DF;
   --pill-active-fg: #14171F;
 

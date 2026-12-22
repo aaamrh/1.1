@@ -309,11 +309,6 @@
   stroke-width: 1.8;
 }
 
-:root[data-theme="dark"] .lamp-socket {
-  fill: #4B5264;
-  stroke: #8A93A8;
-}
-
 .lamp-bulb {
   fill: #FFE175;
   stroke: #1A1A1A;
@@ -327,12 +322,11 @@
 }
 
 .pull-lamp-btn.is-off .lamp-bulb {
-  fill: #3E4556;
-  stroke: #8A93A8;
+  fill: #464D5E;
 }
 
 .pull-lamp-btn.is-off .lamp-filament {
-  stroke: #667086;
+  stroke: #6D7588;
 }
 
 .lamp-shade {
@@ -340,7 +334,6 @@
   stroke: #1A1A1A;
   stroke-width: 2.1;
   stroke-linejoin: round;
-  transition: fill 200ms ease, stroke 200ms ease;
 }
 
 .lamp-shade-rim {
@@ -348,15 +341,6 @@
   stroke-width: 1.4;
   stroke-linecap: round;
   opacity: 0.7;
-}
-
-.pull-lamp-btn.is-off .lamp-shade {
-  fill: #283040;
-  stroke: #8A93A8;
-}
-
-.pull-lamp-btn.is-off .lamp-shade-rim {
-  stroke: #465068;
 }
 
 .lamp-cord-group {
@@ -394,11 +378,6 @@
   fill: #E58D47;
   stroke: #1A1A1A;
   stroke-width: 1.8;
-}
-
-:root[data-theme="dark"] .lamp-cord-bead {
-  fill: #F2BC38;
-  stroke: #ECE7DF;
 }
 
 /* 轻提示 Toast */
@@ -1098,16 +1077,6 @@
   border-color: transparent;
 }
 
-.cal-day-cell.is-up {
-  background: var(--coral-soft);
-  border-color: var(--coral-border);
-}
-
-.cal-day-cell.is-down {
-  background: var(--mint-soft);
-  border-color: var(--mint-border);
-}
-
 .cal-day-num {
   font-size: 11px;
   font-weight: 800;
@@ -1140,16 +1109,6 @@
   flex-direction: column;
   gap: 3px;
   font-variant-numeric: tabular-nums;
-}
-
-.cal-month-box.is-up {
-  background: var(--coral-soft);
-  border-color: var(--coral-border);
-}
-
-.cal-month-box.is-down {
-  background: var(--mint-soft);
-  border-color: var(--mint-border);
 }
 
 .cal-month-box.clickable:hover {
