@@ -8,11 +8,13 @@ from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, load_dataset_20yr
 from strategy.engine import BacktestResult, evaluate_period, run_backtest
 from strategy.portfolio import (
     DEFAULT_PORTFOLIO_PATH,
+    GitSyncResult,
     build_rebalance_order,
     fetch_quotes_with_cache_backup,
     list_all_specs,
     load_portfolio,
     save_portfolio,
+    sync_portfolio_to_git,
 )
 
 INDEX_HTML = """<!DOCTYPE html>
@@ -670,11 +672,11 @@ INDEX_HTML = """<!DOCTYPE html>
           </div>
         </div>
 
-        <button class="btn btn-cobalt" onclick="computePlan()">生成本月买卖操作单</button>
+        <button class="btn btn-cobalt" onclick="computePlan()">规划本月买卖操作单（仅试算 · 不改账本不提交 Git）</button>
 
         <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:12px; font-weight:700; color:var(--muted);">月末收盘后核查 · 次一交易日下单</span>
-          <button class="btn btn-ink" onclick="saveManualInputs()">仅保存当前输入</button>
+          <span style="font-size:12px; font-weight:700; color:var(--muted);">平时点击上方仅试算 · 真正交易后再归档推送</span>
+          <button class="btn btn-ink" onclick="saveManualInputs()">保存输入并推送 Git</button>
         </div>
       </div>
     </div>
@@ -961,17 +963,21 @@ function renderOrder(order, historyList) {
       html += `
       <div class="commit-footer">
         <div style="font-size:13px; font-weight:700;">
-          按清单成交后，预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong>，累计本金将记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
+          真正交易完成后，预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong>，累计本金记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
         </div>
-        <button class="btn btn-coral" onclick="openCommitPop()">已按清单成交，保存最新持仓</button>
+        <button class="btn btn-coral" onclick="openCommitPop()">已完成真正交易，保存持仓并推送 Git</button>
 
-        <div class="popconfirm" id="commitPopBox">
-          <div class="popconfirm-title">确认按本次清单归档最新持仓？</div>
-          <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">可微调成交后账上剩余零头现金（元）：</div>
-          <input type="number" id="projCashInput" min="0" step="1" value="${Math.round(order.projected_cash)}" style="width:100%;">
+        <div class="popconfirm" id="commitPopBox" style="width:320px;">
+          <div class="popconfirm-title">确认已完成交易并同步到 GitHub？</div>
+          <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">成交后账上剩余零头现金（元）：</div>
+          <input type="number" id="projCashInput" min="0" step="1" value="${Math.round(order.projected_cash)}" style="width:100%; margin-bottom:8px;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; cursor:pointer;">
+            <input type="checkbox" id="pushGitChk" checked style="accent-color:var(--cobalt);">
+            <span>同时 git commit & push 同步至远程仓库</span>
+          </label>
           <div class="popconfirm-actions">
             <button class="btn-mini btn-mini-cancel" onclick="closeCommitPop()">取消</button>
-            <button class="btn-mini btn-mini-ok" onclick="confirmSaveProjected()">确定归档</button>
+            <button class="btn-mini btn-mini-ok" id="confirmPushBtn" onclick="confirmSaveProjected()">确定保存并推送</button>
           </div>
         </div>
       </div>`;
@@ -1048,13 +1054,15 @@ async function confirmBaseInvested() {
       holdings: curr.holdings,
       available_cash: curr.available_cash,
       net_invested_capital: cleanVal,
-      record_snapshot: false
+      record_snapshot: false,
+      push_git: true
     })
   });
-  savedPortfolio = await res.json();
+  const respData = await res.json();
+  savedPortfolio = respData.portfolio;
   document.getElementById('addedCapInput').value = 0;
   closeBasePop();
-  showToast('累计投入总本金已校准');
+  showToast(respData.git_sync ? respData.git_sync.message : '累计投入总本金已校准');
   await computePlan();
 }
 
@@ -1113,6 +1121,7 @@ async function saveManualInputs() {
   const baseInv = (savedPortfolio && savedPortfolio.net_invested_capital > 0)
     ? savedPortfolio.net_invested_capital + curr.added_capital
     : null;
+  showToast('正在保存并推送到 GitHub...');
   const res = await fetch('/api/save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1120,15 +1129,18 @@ async function saveManualInputs() {
       holdings: curr.holdings,
       available_cash: effCash,
       net_invested_capital: baseInv,
-      record_snapshot: false
+      record_snapshot: false,
+      push_git: true
     })
   });
-  savedPortfolio = await res.json();
+  const respData = await res.json();
+  savedPortfolio = respData.portfolio;
   document.getElementById('cashInput').value = savedPortfolio.available_cash;
   document.getElementById('addedCapInput').value = 0;
+  const syncNote = respData.git_sync ? respData.git_sync.message : '本地已保存';
   document.getElementById('savedStamp').textContent =
-    `已保存输入持仓（保存时间：${savedPortfolio.updated_at}）`;
-  showToast('当前持仓与资金已保存');
+    `${syncNote}（时间：${savedPortfolio.updated_at}）`;
+  showToast(syncNote);
   await computePlan();
 }
 
@@ -1136,6 +1148,13 @@ async function confirmSaveProjected() {
   if (!lastOrder) return;
   const cashEl = document.getElementById('projCashInput');
   const cashVal = cashEl ? parseFloat(cashEl.value || '0') : lastOrder.projected_cash;
+  const pushChk = document.getElementById('pushGitChk');
+  const wantPush = pushChk ? pushChk.checked : true;
+  const btn = document.getElementById('confirmPushBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = wantPush ? '正在推送 Git...' : '正在保存...';
+  }
   const res = await fetch('/api/save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1143,17 +1162,20 @@ async function confirmSaveProjected() {
       holdings: lastOrder.projected_holdings,
       available_cash: isNaN(cashVal) || cashVal < 0 ? 0 : cashVal,
       net_invested_capital: lastOrder.projected_net_invested,
-      record_snapshot: true
+      record_snapshot: true,
+      push_git: wantPush
     })
   });
-  savedPortfolio = await res.json();
+  const respData = await res.json();
+  savedPortfolio = respData.portfolio;
   closeCommitPop();
   document.getElementById('cashInput').value = savedPortfolio.available_cash;
   document.getElementById('addedCapInput').value = 0;
+  const syncNote = respData.git_sync ? respData.git_sync.message : '已归档最新持仓';
   document.getElementById('savedStamp').textContent =
-    `已归档成交后最新持仓（保存时间：${savedPortfolio.updated_at}）`;
+    `${syncNote}（时间：${savedPortfolio.updated_at}）`;
   renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
-  showToast('最新持仓与月度盈亏记录已归档');
+  showToast(syncNote);
   await computePlan();
 }
 
@@ -1334,7 +1356,11 @@ def create_http_server(
                     execution_prices=exec_prices,
                     record_snapshot=bool(data.get("record_snapshot", False)),
                 )
-                self._send_json(asdict(saved))
+                if bool(data.get("push_git", False)):
+                    git_res = sync_portfolio_to_git(ctx.portfolio_path)
+                else:
+                    git_res = GitSyncResult(synced=False, message="已保存至本地文件（未勾选 Git 推送）")
+                self._send_json({"portfolio": asdict(saved), "git_sync": asdict(git_res)})
                 return
             if self.path == "/api/refresh":
                 ctx.reload_daily_dataset()

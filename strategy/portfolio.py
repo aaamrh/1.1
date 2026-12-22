@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass, field
 import datetime
 import json
 import os
+import subprocess
 from strategy.advisor import generate_execution_plan
 from strategy.config import AssetSpec, StrategyConfig
 from strategy.data import DEFAULT_CACHE_DIR, QuoteItem, fetch_live_quotes, fetch_sina_close
@@ -224,6 +225,63 @@ def save_portfolio(
     with open(path, "w", encoding="utf-8") as f:
         json.dump(asdict(state), f, ensure_ascii=False, indent=2)
     return state
+
+
+@dataclass
+class GitSyncResult:
+    synced: bool
+    message: str
+
+
+def sync_portfolio_to_git(path: str = DEFAULT_PORTFOLIO_PATH) -> GitSyncResult:
+    abs_path = os.path.abspath(path)
+    repo_dir = os.path.dirname(abs_path)
+    rel_name = os.path.basename(abs_path)
+
+    st = subprocess.run(
+        ["git", "status", "--porcelain", "--", rel_name],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if st.returncode != 0:
+        return GitSyncResult(synced=False, message=f"本地已保存，Git 状态检查未通过: {st.stderr.strip()}")
+    if not st.stdout.strip():
+        return GitSyncResult(synced=True, message="本地持仓已与 Git 仓库一致，无需重复提交")
+
+    add_res = subprocess.run(
+        ["git", "add", "--", rel_name],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if add_res.returncode != 0:
+        return GitSyncResult(synced=False, message=f"本地已保存，git add 失败: {add_res.stderr.strip()}")
+
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    commit_res = subprocess.run(
+        ["git", "commit", "-m", f"chore: update portfolio {stamp}", "--only", "--", rel_name],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if commit_res.returncode != 0:
+        return GitSyncResult(synced=False, message=f"本地已保存，git commit 失败: {commit_res.stderr.strip()}")
+
+    push_res = subprocess.run(
+        ["git", "push"],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if push_res.returncode != 0:
+        return GitSyncResult(synced=False, message=f"本地已提交，推送远端未完成: {push_res.stderr.strip()}")
+
+    return GitSyncResult(synced=True, message="持仓记录已保存并自动推送至 GitHub 仓库")
 
 
 def fetch_quotes_with_cache_backup(

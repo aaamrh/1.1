@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -15,6 +16,7 @@ from strategy import (
     load_portfolio,
     run_backtest,
     save_portfolio,
+    sync_portfolio_to_git,
 )
 from strategy.portfolio import list_all_specs
 from strategy.webapp import StrategyWebContext, create_http_server
@@ -176,18 +178,55 @@ class TestV10Strategy(unittest.TestCase):
                         "available_cash": q_data["order"]["projected_cash"],
                         "net_invested_capital": q_data["order"]["projected_net_invested"],
                         "record_snapshot": True,
+                        "push_git": False,
                     }
                 ).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
             with urllib.request.urlopen(req_save) as resp_save:
-                sv_data = json.loads(resp_save.read().decode("utf-8"))
+                sv_resp = json.loads(resp_save.read().decode("utf-8"))
+                sv_data = sv_resp["portfolio"]
                 self.assertEqual(len(sv_data["history"]), 1)
                 self.assertAlmostEqual(sv_data["net_invested_capital"], 50000.0, places=2)
 
             server.shutdown()
             server.server_close()
+
+    def test_git_sync_portfolio_across_machines(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            remote_dir = os.path.join(tmpdir, "remote.git")
+            machine_a = os.path.join(tmpdir, "machine_a")
+            machine_b = os.path.join(tmpdir, "machine_b")
+
+            subprocess.run(["git", "init", "--bare", remote_dir], check=True, capture_output=True)
+            subprocess.run(["git", "clone", remote_dir, machine_a], check=True, capture_output=True)
+            subprocess.run(["git", "config", "user.name", "TestUser"], cwd=machine_a, check=True, capture_output=True)
+            subprocess.run(
+                ["git", "config", "user.email", "test@example.com"], cwd=machine_a, check=True, capture_output=True
+            )
+
+            p_a = os.path.join(machine_a, "portfolio.json")
+            save_portfolio(
+                V1_0_CONFIG,
+                holdings={"512890": 12200, "511220": 8400},
+                available_cash=61.0,
+                path=p_a,
+                net_invested_capital=100000.0,
+                execution_prices={"512890": 1.228, "159915": 2.34, "518880": 7.43, "511220": 10.108},
+                record_snapshot=True,
+            )
+            sync_res = sync_portfolio_to_git(p_a)
+            self.assertTrue(sync_res.synced, msg=sync_res.message)
+
+            # 模拟换到另一台电脑克隆拉取仓库，直接读取到一模一样的持仓与盈亏历史
+            subprocess.run(["git", "clone", remote_dir, machine_b], check=True, capture_output=True)
+            loaded_b = load_portfolio(V1_0_CONFIG, os.path.join(machine_b, "portfolio.json"))
+            self.assertEqual(loaded_b.holdings["512890"], 12200)
+            self.assertEqual(loaded_b.holdings["511220"], 8400)
+            self.assertAlmostEqual(loaded_b.available_cash, 61.0, places=2)
+            self.assertAlmostEqual(loaded_b.net_invested_capital, 100000.0, places=2)
+            self.assertEqual(len(loaded_b.history), 1)
 
 
 if __name__ == "__main__":

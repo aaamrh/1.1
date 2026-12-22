@@ -4,6 +4,7 @@ from strategy.data import QuoteItem, fetch_live_quotes, load_dataset_20yr
 from strategy.engine import BacktestResult, PeriodMetrics, TradeRound, evaluate_period, run_backtest
 from strategy.portfolio import (
     DEFAULT_PORTFOLIO_PATH,
+    GitSyncResult,
     OrderAction,
     PnlSummary,
     PortfolioSnapshot,
@@ -13,6 +14,7 @@ from strategy.portfolio import (
     build_rebalance_order,
     load_portfolio,
     save_portfolio,
+    sync_portfolio_to_git,
 )
 
 __all__ = [
@@ -21,6 +23,7 @@ __all__ = [
     "BacktestResult",
     "DEFAULT_PORTFOLIO_PATH",
     "ExecutionPlan",
+    "GitSyncResult",
     "OrderAction",
     "PeriodMetrics",
     "PnlSummary",
@@ -41,4 +44,5 @@ __all__ = [
     "load_portfolio",
     "run_backtest",
     "save_portfolio",
+    "sync_portfolio_to_git",
 ]
