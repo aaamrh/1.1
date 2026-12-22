@@ -1,8 +1,8 @@
 import { fmtExactMoney, fmtPct, pnlClass } from '../utils/format.js';
 
-const COLOR_ABOVE = '#DC4437';  // 高于投入本金：克制朱红
-const COLOR_BELOW = '#1F9A68';  // 低于投入本金：克制青绿
-const COLOR_HS300 = '#787166';  // 同期沪深300对比曲线：沉稳暖炭灰（不抢主曲线视觉）
+const COLOR_ABOVE = '#E5483B';  // 高于投入本金：暖朱红
+const COLOR_BELOW = '#219B67';  // 低于投入本金：翡翠绿
+const COLOR_HS300 = '#7356DF';  // 同期沪深300对比曲线：柔和紫罗兰
 
 export class ProfitChart {
   constructor({ mount }) {

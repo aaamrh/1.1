@@ -157,7 +157,7 @@ export class RecordsWindow {
       let deltaStyle = 'color:var(--muted);';
       if (r.delta_shares > 0) {
         deltaText = `+${r.delta_shares}股 (+${r.delta_shares / 100}手)`;
-        deltaStyle = 'color:var(--ink); font-weight:900;';
+        deltaStyle = 'color:var(--royal); font-weight:900;';
       } else if (r.delta_shares < 0) {
         deltaText = `${r.delta_shares}股 (${r.delta_shares / 100}手)`;
         deltaStyle = 'color:var(--coral); font-weight:900;';

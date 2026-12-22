@@ -129,7 +129,7 @@ export class OrderPanel {
       order.buys.forEach(b => {
         html += `<div class="action-item">
           <span>${renderCopyCodeHtml(b.code)} ${b.name} <small style="color:var(--muted);">参考价 ¥${b.latest_price.toFixed(3)}</small></span>
-          <span class="action-qty">买入 ${b.shares} 股（${b.lots} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
+          <span class="action-qty" style="color:var(--royal);">买入 ${b.shares} 股（${b.lots} 手 · 约 ${fmtMoney(b.estimated_amount)}）</span>
         </div>`;
       });
       html += `</div>`;

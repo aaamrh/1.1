@@ -1,18 +1,26 @@
 :root {
   --bg-cream: #F5EFE6;
-  --dot-color: #D9D1C5;
+  --dot-color: #D8D0C3;
   --ink: #1A1A1A;
-  --ink-hover: #323232;
+  --ink-hover: #303030;
   --paper: #FFFFFF;
-  --paper-soft: #F7F4EE;
+  --paper-soft: #FAF7F2;
   --bar-bg: #EFEAE1;
 
-  /* 全站严格限制功能色：仅主标题点睛与 A 股盈亏数据本身使用红绿，其余控件全部采用克制纸墨色 */
-  --coral: #DC4437;
-  --mint: #1F9A68;
-  --bench-gray: #787166;
+  /* 经典温润五色点睛体系（低眩光、高协调度，阴影全部统一使用墨黑色） */
+  --coral: #E5483B;
+  --coral-soft: #FFF1EF;
+  --royal: #3559E0;
+  --royal-hover: #2948C4;
+  --royal-soft: #EEF2FD;
+  --mint: #219B67;
+  --mint-hover: #1A8356;
+  --mint-soft: #E9F8F1;
+  --purple: #7356DF;
+  --amber: #F2BC38;
+  --amber-soft: #FFF8E5;
 
-  --muted: #66615B;
+  --muted: #625D56;
   --line-light: #EAE4DA;
   --border-w: 2px;
   --shadow-md: 4px 4px 0px #1A1A1A;
@@ -20,12 +28,12 @@
 }
 
 ::selection {
-  background: #EFE3B8;
+  background: #F9E195;
   color: #1A1A1A;
 }
 
 ::-moz-selection {
-  background: #EFE3B8;
+  background: #F9E195;
   color: #1A1A1A;
 }
 
@@ -74,7 +82,7 @@ button,
 .seg-btn,
 .flow-btn,
 .eyebrow-pill,
-.badge-neutral,
+.badge-purple,
 .win-bar,
 .step-head,
 .copy-code-icon {
@@ -158,7 +166,7 @@ button,
 
 .hero-title {
   margin: 0;
-  font-size: 28px;
+  font-size: 29px;
   font-weight: 900;
   letter-spacing: -0.5px;
   line-height: 1.2;
@@ -168,12 +176,12 @@ button,
   color: var(--coral);
 }
 
-.badge-neutral {
+.badge-purple {
   display: inline-block;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--purple);
+  color: #FFFFFF;
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 4px 12px;
   border-radius: 7px;
   border: 1.5px solid var(--ink);
