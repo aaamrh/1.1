@@ -23,6 +23,7 @@ INDEX_HTML = """<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>A股场内ETF策略操作台</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23F04E37' stroke='%231A1A1A' stroke-width='2.5'/%3E%3Cpath d='M7 21 L13 15 L18 18 L25 10' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='10' r='2.5' fill='%23F5C242' stroke='%231A1A1A' stroke-width='1.5'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg-cream: #F5EFE6;
@@ -45,10 +46,14 @@ INDEX_HTML = """<!DOCTYPE html>
     --border-w: 2px;
     --shadow-md: 4px 4px 0px #1A1A1A;
     --shadow-sm: 3px 3px 0px #1A1A1A;
+    --cursor-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 3 L4 19 L8.6 14.8 L11.8 21 L14.6 19.6 L11.4 13.5 L17.5 13.5 Z' fill='%23FFFDF9' stroke='%231A1A1A' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
+    --cursor-pointer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 3 L4 19 L8.6 14.8 L11.8 21 L14.6 19.6 L11.4 13.5 L17.5 13.5 Z' fill='%23F04E37' stroke='%231A1A1A' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='18.5' cy='5.5' r='3' fill='%23F5C242' stroke='%231A1A1A' stroke-width='1.6'/%3E%3C/svg%3E") 3 2, pointer;
+    --cursor-text: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M8 4 H16 M12 4 V20 M8 20 H16' fill='none' stroke='%231A1A1A' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, text;
   }
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    cursor: var(--cursor-default);
   }
   * { box-sizing: border-box; }
   body {
@@ -59,7 +64,27 @@ INDEX_HTML = """<!DOCTYPE html>
     background-size: 20px 20px;
     color: var(--ink);
     line-height: 1.5;
+    cursor: var(--cursor-default);
   }
+  button, a, label, .tab-pill, .tiny-link, .hud-auto-chip, .step-adj {
+    cursor: var(--cursor-pointer);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bg-cream);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #C8BFB2;
+    border: 2px solid var(--bg-cream);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9E9589;
+  }
+
   .num {
     font-variant-numeric: tabular-nums;
   }
@@ -115,96 +140,287 @@ INDEX_HTML = """<!DOCTYPE html>
     box-shadow: 2px 2px 0px var(--ink);
     font-variant-numeric: tabular-nums;
   }
-  .refresh-cluster {
+
+  /* 右上角极简一体化悬浮胶囊 (紧凑单胶囊，浓缩70%宽度) */
+  .hud-pill {
     position: fixed;
-    top: 14px;
-    right: 20px;
+    top: 16px;
+    right: 22px;
     z-index: 90;
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
+    height: 40px;
     gap: 8px;
-    background: rgba(245, 239, 230, 0.92);
-    backdrop-filter: blur(8px);
-    padding: 7px 9px 9px 7px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
     border-radius: 999px;
-    border: 1.5px solid rgba(26, 26, 26, 0.16);
-    box-shadow: 0 4px 14px rgba(26, 26, 26, 0.08);
+    padding: 0 6px 0 13px;
+    box-shadow: 3px 3px 0px var(--ink);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
   }
-  @media (max-width: 960px) {
-    .refresh-cluster {
+  @media (max-width: 860px) {
+    .hud-pill {
       position: static;
-      background: transparent;
-      backdrop-filter: none;
-      padding: 0;
-      border: none;
-      box-shadow: none;
     }
   }
-  .quote-clock {
+  .hud-time-wrap {
     display: inline-flex;
     align-items: center;
-    height: 36px;
     gap: 7px;
-    background: var(--paper);
-    border: var(--border-w) solid var(--ink);
-    border-radius: 999px;
-    padding: 0 14px;
     font-size: 13px;
-    font-weight: 700;
-    box-shadow: 2px 2px 0px var(--ink);
-    font-variant-numeric: tabular-nums;
+    font-weight: 800;
   }
   #quoteClockText {
     display: inline-block;
-    min-width: 142px;
-    font-variant-numeric: tabular-nums;
-  }
-  .live-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: #27C93F;
-    border: 1.5px solid var(--ink);
-    transition: transform 0.2s ease, background-color 0.2s ease;
-  }
-  body.is-busy .live-dot {
-    background: var(--amber);
-    animation: dotPulse 0.6s ease-in-out infinite alternate;
-  }
-  .auto-toggle {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    gap: 6px;
-    background: var(--paper);
-    border: var(--border-w) solid var(--ink);
-    border-radius: 999px;
-    padding: 0 14px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    user-select: none;
-    box-shadow: 2px 2px 0px var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-  #countdownText {
-    display: inline-block;
-    min-width: 3.1em;
+    min-width: 62px;
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  .auto-toggle input {
-    accent-color: var(--cobalt);
-    width: 15px;
-    height: 15px;
-    margin: 0;
-    cursor: pointer;
+  .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #27C93F;
+    border: 1.5px solid var(--ink);
+    flex-shrink: 0;
+    transition-property: transform, background-color;
+    transition-duration: 180ms;
   }
-  .btn {
-    cursor: pointer;
+  body.is-busy .live-dot {
+    background: var(--amber);
+    transform: scale(1.2);
+  }
+  .hud-divider {
+    width: 1.5px;
+    height: 16px;
+    background: var(--line-light);
+  }
+  .hud-auto-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    min-width: 48px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink);
+    background: var(--mint-soft);
+    color: #096B3E;
     font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    transition-property: background-color, color, transform;
+    transition-duration: 140ms;
+  }
+  .hud-auto-chip.paused {
+    background: #EFECE6;
+    color: var(--muted);
+  }
+  .hud-auto-chip:active {
+    transform: scale(0.94);
+  }
+  .hud-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink);
+    background: var(--cobalt);
+    color: #FFFFFF;
     outline: none;
+    transition-property: transform, background-color;
+    transition-duration: 140ms;
+  }
+  .hud-refresh-btn:hover {
+    background: var(--cobalt-hover);
+    transform: rotate(35deg);
+  }
+  .hud-refresh-btn:active {
+    transform: scale(0.92);
+  }
+  .hud-refresh-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  body.is-busy .hud-refresh-btn svg {
+    animation: spin360 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  }
+
+  /* Uiverse (alexruix/white-cat-50) 弹跳变形几何方块 + 地面呼吸投影 Loader */
+  .uiverse-cube-badge {
+    position: fixed;
+    top: 66px;
+    right: 24px;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 10px 16px 12px 14px;
+    box-shadow: 4px 4px 0px var(--ink);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px) scale(0.94);
+    transition-property: opacity, transform, visibility;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  body.is-busy .uiverse-cube-badge {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+  .uiv-cube {
+    width: 20px;
+    height: 20px;
+    position: relative;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+  }
+  .uiv-cube::before {
+    content: "";
+    width: 20px;
+    height: 4px;
+    background: rgba(26, 26, 26, 0.24);
+    position: absolute;
+    top: 25px;
+    left: 0;
+    border-radius: 50%;
+    animation: uivShadow 0.5s linear infinite;
+  }
+  .uiv-cube::after {
+    content: "";
+    width: 100%;
+    height: 100%;
+    background: var(--coral);
+    border: 1.5px solid var(--ink);
+    box-sizing: border-box;
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 3px;
+    animation: uivJump 0.5s linear infinite;
+  }
+  .uiv-text {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  /* 首屏加载遮罩 (同款大号 Uiverse 弹跳变形方块) */
+  .boot-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: rgba(245, 239, 230, 0.92);
+    backdrop-filter: blur(6px);
+    transition-property: opacity, visibility;
+    transition-duration: 240ms;
+    transition-timing-function: ease-out;
+  }
+  .boot-overlay.done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .uiv-cube-lg {
+    width: 44px;
+    height: 44px;
+    position: relative;
+  }
+  .uiv-cube-lg::before {
+    content: "";
+    width: 44px;
+    height: 6px;
+    background: rgba(26, 26, 26, 0.22);
+    position: absolute;
+    top: 56px;
+    left: 0;
+    border-radius: 50%;
+    animation: uivShadow 0.5s linear infinite;
+  }
+  .uiv-cube-lg::after {
+    content: "";
+    width: 100%;
+    height: 100%;
+    background: var(--coral);
+    border: 2px solid var(--ink);
+    box-sizing: border-box;
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 5px;
+    animation: uivJumpLg 0.5s linear infinite;
+  }
+
+  @keyframes uivJump {
+    15% { border-bottom-right-radius: 3px; }
+    25% { transform: translateY(4px) rotate(22.5deg); }
+    50% { transform: translateY(8px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 16px; }
+    75% { transform: translateY(4px) rotate(67.5deg); }
+    100% { transform: translateY(0) rotate(90deg); }
+  }
+  @keyframes uivJumpLg {
+    15% { border-bottom-right-radius: 4px; }
+    25% { transform: translateY(9px) rotate(22.5deg); }
+    50% { transform: translateY(18px) scale(1, 0.88) rotate(45deg); border-bottom-right-radius: 36px; }
+    75% { transform: translateY(9px) rotate(67.5deg); }
+    100% { transform: translateY(0) rotate(90deg); }
+  }
+  @keyframes uivShadow {
+    0%, 100% { transform: scale(1, 1); }
+    50% { transform: scale(1.24, 1); }
+  }
+  @keyframes spin360 {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  /* Uiverse (satyamchaudharydev/red-cow-21) 窗口顶栏双向弹性伸缩流光条 */
+  @keyframes uivSweep {
+    0% { left: 0; right: auto; width: 0%; }
+    50% { left: 0; right: auto; width: 100%; }
+    50.1% { left: auto; right: 0; width: 100%; }
+    100% { left: auto; right: 0; width: 0%; }
+  }
+
+  /* 数字跳动脉冲与操作阶梯入场动画 */
+  @keyframes numPop {
+    0% { transform: translateY(2px) scale(0.985); }
+    55% { transform: translateY(-1px) scale(1.025); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .num-ticking {
+    display: inline-block;
+    animation: numPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes stepSlideIn {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  .anim-enter {
+    animation: stepSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .anim-d1 { animation-delay: 45ms; }
+  .anim-d2 { animation-delay: 90ms; }
+  .anim-d3 { animation-delay: 135ms; }
+
+  .btn {
+    outline: none;
+    font-family: inherit;
     border: var(--border-w) solid var(--ink);
     border-radius: 10px;
     padding: 9px 16px;
@@ -212,8 +428,8 @@ INDEX_HTML = """<!DOCTYPE html>
     font-weight: 800;
     box-shadow: var(--shadow-sm);
     transition-property: transform, box-shadow, background-color;
-    transition-duration: 100ms;
-    transition-timing-function: ease-out;
+    transition-duration: 120ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   .btn:hover {
     transform: translate(-1px, -1px);
@@ -226,80 +442,6 @@ INDEX_HTML = """<!DOCTYPE html>
   .btn-white {
     background: var(--paper);
     color: var(--ink);
-  }
-  .btn-pill-refresh {
-    display: inline-grid;
-    place-items: center;
-    height: 36px;
-    padding: 0 16px;
-    border-radius: 999px;
-    font-size: 13px;
-    box-shadow: 2px 2px 0px var(--ink);
-  }
-  .btn-pill-refresh:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px var(--ink);
-  }
-  .btn-stack {
-    display: inline-grid;
-    place-items: center;
-  }
-  .btn-stack > * {
-    grid-area: 1 / 1;
-  }
-  .btn-stack .btn-label {
-    transition: opacity 0.12s ease;
-  }
-  .btn-stack.is-loading .btn-label {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
-  }
-  .chip-loader {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-  .btn-stack.is-loading .chip-loader {
-    opacity: 1;
-    visibility: visible;
-  }
-  .chip-bead {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1.5px solid var(--ink);
-  }
-  .btn-stack.is-loading .chip-bead {
-    animation: beadHop 0.56s cubic-bezier(0.36, 0, 0.66, -0.56) infinite alternate;
-  }
-  .chip-bead.b1 { background: #F5C242; animation-delay: 0s; }
-  .chip-bead.b2 { background: #2546F0; animation-delay: 0.10s; }
-  .chip-bead.b3 { background: #F04E37; animation-delay: 0.20s; }
-  .chip-bead.b4 { background: #27C97F; animation-delay: 0.30s; }
-
-  @keyframes beadHop {
-    0% { transform: translateY(3px) scale(0.92); }
-    100% { transform: translateY(-4px) scale(1.08); }
-  }
-  @keyframes dotPulse {
-    0% { transform: scale(0.85); }
-    100% { transform: scale(1.25); }
-  }
-  @keyframes barSlide {
-    0% { background-position: 0 0; }
-    100% { background-position: 36px 0; }
-  }
-  @keyframes softFlash {
-    0% { background-color: rgba(245, 194, 66, 0.36); }
-    100% { background-color: transparent; }
-  }
-  .val-flash {
-    border-radius: 4px;
-    animation: softFlash 0.45s ease-out;
   }
   .btn-cobalt {
     width: 100%;
@@ -346,6 +488,13 @@ INDEX_HTML = """<!DOCTYPE html>
     border-radius: 14px;
     padding: 15px 17px;
     box-shadow: var(--shadow-md);
+    transition-property: transform, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 5px 6px 0px var(--ink);
   }
   .kpi-label {
     display: flex;
@@ -379,7 +528,6 @@ INDEX_HTML = """<!DOCTYPE html>
     border: 2.5px solid var(--ink);
     border-radius: 16px;
     box-shadow: 5px 5px 0px var(--ink);
-    overflow: hidden;
     margin-bottom: 22px;
   }
   .win-bar {
@@ -390,33 +538,24 @@ INDEX_HTML = """<!DOCTYPE html>
     padding: 9px 15px;
     background: #EFEAE1;
     border-bottom: 2px solid var(--ink);
+    border-radius: 13.5px 13.5px 0 0;
+    overflow: hidden;
   }
   .win-bar::after {
     content: "";
     position: absolute;
-    left: 0;
-    right: 0;
     bottom: 0;
+    left: 0;
     height: 3px;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cobalt), var(--coral));
     opacity: 0;
     pointer-events: none;
-    background-image: repeating-linear-gradient(
-      -45deg,
-      #2546F0 0px,
-      #2546F0 9px,
-      #F5C242 9px,
-      #F5C242 18px,
-      #F04E37 18px,
-      #F04E37 27px,
-      #27C97F 27px,
-      #27C97F 36px
-    );
-    background-size: 36px 36px;
-    transition: opacity 0.16s ease;
+    transition: opacity 0.15s ease;
   }
   body.is-busy .win-bar::after {
     opacity: 1;
-    animation: barSlide 0.55s linear infinite;
+    animation: uivSweep 0.9s ease-in-out infinite;
   }
   .win-dots {
     display: flex;
@@ -446,7 +585,7 @@ INDEX_HTML = """<!DOCTYPE html>
 
   .main-grid {
     display: grid;
-    grid-template-columns: 460px 1fr;
+    grid-template-columns: 492px 1fr;
     gap: 20px;
     align-items: start;
   }
@@ -454,7 +593,6 @@ INDEX_HTML = """<!DOCTYPE html>
     .main-grid { grid-template-columns: 1fr; }
   }
 
-  /* 窗口内部去嵌套边框：用柔和色块与浅底线分隔，保持清爽 */
   .hint-bar {
     font-size: 12px;
     font-weight: 700;
@@ -468,19 +606,22 @@ INDEX_HTML = """<!DOCTYPE html>
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     padding: 11px 8px;
     border-bottom: 1.5px solid var(--line-light);
-    transition: opacity 0.15s, background-color 0.15s;
+    transition-property: opacity, background-color, transform;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
   }
   .etf-item-row.is-held {
     background: #FFF9EB;
     border-radius: 9px;
   }
   .etf-item-row.is-empty {
-    opacity: 0.72;
+    opacity: 0.74;
   }
-  .etf-item-row.is-empty:focus-within {
+  .etf-item-row.is-empty:focus-within,
+  .etf-item-row.is-empty:hover {
     opacity: 1;
   }
   .held-badge {
@@ -517,12 +658,43 @@ INDEX_HTML = """<!DOCTYPE html>
     margin-top: 3px;
     padding-left: 20px;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* 带 ±1手 快捷加减微调的数字输入组合 */
+  .stepper-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .step-adj {
+    width: 25px;
+    height: 32px;
+    border-radius: 7px;
+    border: 1.5px solid #CFC8BC;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 900;
+    line-height: 1;
+    padding: 0;
+    transition-property: background-color, border-color, transform;
+    transition-duration: 110ms;
+  }
+  .step-adj:hover {
+    border-color: var(--ink);
+    background: var(--cobalt-soft);
+  }
+  .step-adj:active {
+    transform: scale(0.90);
   }
   input[type="number"] {
+    cursor: var(--cursor-text);
     font-family: inherit;
     font-variant-numeric: tabular-nums;
-    width: 126px;
-    padding: 7px 10px;
+    width: 86px;
+    padding: 6px 8px;
     font-size: 15px;
     font-weight: 800;
     color: var(--ink);
@@ -531,6 +703,8 @@ INDEX_HTML = """<!DOCTYPE html>
     border-radius: 8px;
     text-align: right;
     outline: none;
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: 140ms;
   }
   input[type="number"]:focus {
     background: #FFFFFF;
@@ -628,9 +802,8 @@ INDEX_HTML = """<!DOCTYPE html>
     border-top: 1.5px dashed #CFC8BC;
   }
 
-  /* Popconfirm 气泡确认框 */
+  /* 带弹性缩放过渡动画的 Popconfirm 气泡确认框 */
   .popconfirm {
-    display: none;
     position: absolute;
     right: 0;
     bottom: calc(100% + 10px);
@@ -641,8 +814,25 @@ INDEX_HTML = """<!DOCTYPE html>
     padding: 14px;
     box-shadow: 4px 4px 0px var(--ink);
     z-index: 50;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(8px) scale(0.94);
+    transform-origin: bottom right;
+    transition-property: opacity, transform, visibility;
+    transition-duration: 170ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .popconfirm.open { display: block; }
+  .popconfirm.pop-top-left {
+    transform-origin: top left;
+    transform: translateY(-6px) scale(0.94);
+  }
+  .popconfirm.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
   .popconfirm-title {
     font-size: 14px;
     font-weight: 900;
@@ -655,7 +845,6 @@ INDEX_HTML = """<!DOCTYPE html>
     margin-top: 10px;
   }
   .btn-mini {
-    cursor: pointer;
     font-family: inherit;
     font-size: 13px;
     font-weight: 800;
@@ -663,16 +852,21 @@ INDEX_HTML = """<!DOCTYPE html>
     border-radius: 7px;
     border: 2px solid var(--ink);
     box-shadow: 2px 2px 0px var(--ink);
+    transition-property: transform, box-shadow;
+    transition-duration: 100ms;
+  }
+  .btn-mini:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px var(--ink);
   }
   .btn-mini-cancel { background: var(--paper); color: var(--ink); }
   .btn-mini-ok { background: var(--coral); color: #FFFFFF; }
 
-  /* 轻提示 Toast */
+  /* 弹性滑入与淡出的轻提示 Toast */
   .toast-pill {
     position: fixed;
-    top: 68px;
+    top: 66px;
     right: 24px;
-    display: none;
     background: var(--ink);
     color: #FFFFFF;
     border: 2px solid var(--ink);
@@ -682,15 +876,26 @@ INDEX_HTML = """<!DOCTYPE html>
     font-weight: 800;
     box-shadow: 4px 4px 0px var(--coral);
     z-index: 100;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-10px) scale(0.95);
+    transition-property: opacity, transform, visibility;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .toast-pill.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
   }
 
-  /* 底部单窗口切换标签 */
+  /* 底部单窗口切换标签与面板过渡 */
   .tab-switch {
     display: inline-flex;
     gap: 8px;
   }
   .tab-pill {
-    cursor: pointer;
     font-family: inherit;
     font-size: 12px;
     font-weight: 800;
@@ -699,10 +904,16 @@ INDEX_HTML = """<!DOCTYPE html>
     border: 1.5px solid var(--ink);
     background: var(--paper);
     color: var(--ink);
+    transition-property: background-color, color, transform;
+    transition-duration: 130ms;
   }
+  .tab-pill:active { transform: scale(0.96); }
   .tab-pill.active {
     background: var(--ink);
     color: #FFFFFF;
+  }
+  .tab-pane-anim {
+    animation: stepSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   table {
@@ -725,8 +936,13 @@ INDEX_HTML = """<!DOCTYPE html>
     border-bottom: 2px solid var(--ink);
   }
   tr:last-child td { border-bottom: none; }
+  tbody tr {
+    transition: background-color 0.14s ease;
+  }
+  tbody tr:hover {
+    background-color: #FAF6ED !important;
+  }
   .tiny-link {
-    cursor: pointer;
     font-size: 12px;
     color: var(--cobalt);
     text-decoration: underline;
@@ -735,9 +951,28 @@ INDEX_HTML = """<!DOCTYPE html>
     font-weight: 800;
     padding: 0;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
+<!-- 首屏 Uiverse 弹跳变形几何方块加载层 -->
+<div class="boot-overlay" id="bootOverlay">
+  <div class="uiv-cube-lg"></div>
+  <div class="uiv-text" style="margin-top:12px;">正在同步行情与持仓账本...</div>
+</div>
+
+<!-- 刷新与核算时的右上角 Uiverse 弹跳变形方块悬浮徽章 -->
+<div class="uiverse-cube-badge" id="busyBadge" aria-hidden="true">
+  <div class="uiv-cube"></div>
+  <span class="uiv-text" id="busyText">正在更新最新报价...</span>
+</div>
+
 <div class="toast-pill" id="toastBox">操作已完成</div>
 
 <div class="wrap">
@@ -750,23 +985,21 @@ INDEX_HTML = """<!DOCTYPE html>
       </div>
     </div>
 
-    <div class="refresh-cluster">
-      <div class="quote-clock">
+    <!-- 浓缩简化后的单颗一体化右上角悬浮胶囊 -->
+    <div class="hud-pill" id="hudPill">
+      <div class="hud-time-wrap" id="quoteDateTooltip" title="最新盘口报价时间">
         <span class="live-dot"></span>
-        <span>最新报价：<strong id="quoteClockText">--</strong></span>
+        <span id="quoteClockText">--:--:--</span>
       </div>
-      <label class="auto-toggle" title="交易日开盘时段每60秒自动拉取盘口最新成交价">
-        <input type="checkbox" id="autoRefreshChk" checked onchange="toggleAutoRefresh()">
-        <span>1分钟自动刷新 (<span id="countdownText">60s</span>)</span>
-      </label>
-      <button class="btn btn-white btn-pill-refresh btn-stack" id="refreshBtn" onclick="manualRefreshQuotes()">
-        <span class="btn-label">立即刷新最新价格</span>
-        <span class="chip-loader" aria-hidden="true">
-          <span class="chip-bead b1"></span>
-          <span class="chip-bead b2"></span>
-          <span class="chip-bead b3"></span>
-          <span class="chip-bead b4"></span>
-        </span>
+      <span class="hud-divider"></span>
+      <button type="button" class="hud-auto-chip" id="autoToggleBtn" onclick="toggleAutoRefresh()" title="1分钟自动刷新已开启（点击暂停或开启）">
+        <span id="countdownText">60s</span>
+      </button>
+      <button type="button" class="hud-refresh-btn" id="refreshBtn" onclick="manualRefreshQuotes()" title="立即刷新最新价格">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
       </button>
     </div>
   </div>
@@ -779,18 +1012,18 @@ INDEX_HTML = """<!DOCTYPE html>
         <span>市值 + 现金</span>
       </div>
       <div class="kpi-value" id="kpiTotalAssets">¥0</div>
-      <div class="kpi-sub" id="kpiAssetBreakdown">持仓市值 ¥0 · 可用资金 ¥0</div>
+      <div class="kpi-sub">持仓市值 <span id="kpiHoldVal">¥0</span> · 可用资金 <span id="kpiCashVal">¥0</span></div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-label">
         <span>累计投入总本金</span>
-        <button class="tiny-link" onclick="toggleBasePop()">校准本金</button>
+        <button class="tiny-link" onclick="toggleBasePop(event)">校准本金</button>
       </div>
       <div class="kpi-value" id="kpiNetInvested">¥0</div>
       <div class="kpi-sub">新转入工资自动累加，不混淆盈亏</div>
 
-      <div class="popconfirm" id="basePopBox" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
+      <div class="popconfirm pop-top-left" id="basePopBox" onclick="event.stopPropagation()" style="left:0; right:auto; bottom:auto; top:calc(100% + 8px);">
         <div class="popconfirm-title">校准历史累计投入本金（元）</div>
         <input type="number" id="overrideInvestedInput" min="0" step="100" style="width:100%; text-align:left;">
         <div class="popconfirm-actions">
@@ -846,15 +1079,7 @@ INDEX_HTML = """<!DOCTYPE html>
           </div>
         </div>
 
-        <button class="btn btn-cobalt btn-stack" id="planBtn" onclick="computePlan()">
-          <span class="btn-label">生成操作单（仅试算 · 未确认买入前不记录）</span>
-          <span class="chip-loader" aria-hidden="true">
-            <span class="chip-bead b1"></span>
-            <span class="chip-bead b2"></span>
-            <span class="chip-bead b3"></span>
-            <span class="chip-bead b4"></span>
-          </span>
-        </button>
+        <button class="btn btn-cobalt" id="planBtn" onclick="computePlan()">生成操作单（仅试算 · 未确认买入前不记录）</button>
 
         <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:12px; font-weight:700; color:var(--muted);">随便试算不留垃圾记录 · 真买了在右侧点确认</span>
@@ -894,8 +1119,8 @@ INDEX_HTML = """<!DOCTYPE html>
       <span class="win-spacer"></span>
     </div>
 
-    <div class="win-body" id="paneCompare" style="position:relative; overflow-x:auto; padding:12px 20px;">
-      <div class="popconfirm" id="costPopBox" style="left:220px; right:auto; bottom:auto; top:12px;">
+    <div class="win-body tab-pane-anim" id="paneCompare" style="position:relative; padding:12px 20px;">
+      <div class="popconfirm pop-top-left" id="costPopBox" onclick="event.stopPropagation()" style="left:220px; right:auto; bottom:auto; top:12px;">
         <div class="popconfirm-title" id="costPopTitle">校准成本单价</div>
         <input type="number" id="costPopInput" min="0.001" step="0.001" style="width:100%; text-align:left;">
         <div class="popconfirm-actions">
@@ -903,6 +1128,7 @@ INDEX_HTML = """<!DOCTYPE html>
           <button class="btn-mini btn-mini-ok" onclick="confirmCostPrice()">确定保存</button>
         </div>
       </div>
+      <div style="overflow-x:auto;">
       <table>
         <thead>
           <tr>
@@ -919,9 +1145,10 @@ INDEX_HTML = """<!DOCTYPE html>
         </thead>
         <tbody id="compareTableBody"></tbody>
       </table>
+      </div>
     </div>
 
-    <div class="win-body" id="paneHistory" style="display:none; overflow-x:auto; padding:12px 20px;">
+    <div class="win-body tab-pane-anim" id="paneHistory" style="display:none; overflow-x:auto; padding:12px 20px;">
       <table>
         <thead>
           <tr>
@@ -952,36 +1179,71 @@ let latestQuotes = {};
 let savedPortfolio = null;
 let lastOrder = null;
 let editingCostCode = '';
+let autoRefreshEnabled = true;
 let secondsLeft = 60;
 let timerHandle = null;
+let toastTimer = null;
 let isBusy = false;
+const activeAnimations = new WeakMap();
 
 function waitMs(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function setLoadingState(btnId, active) {
+function setLoadingState(active, labelText = '正在更新最新报价...') {
   isBusy = active;
+  document.getElementById('busyText').textContent = labelText;
   document.body.classList.toggle('is-busy', active);
-  const btn = btnId ? document.getElementById(btnId) : null;
-  if (btn) btn.classList.toggle('is-loading', active);
 }
 
-function flashIfChanged(el, newText) {
+/* 数字平滑滚动跳动切换引擎 */
+function animateNumber(el, targetVal, formatter, duration = 460) {
   if (!el) return;
-  const prev = el.textContent;
-  el.textContent = newText;
-  if (prev && prev !== '--' && prev !== newText) {
-    el.classList.remove('val-flash');
-    void el.offsetWidth;
-    el.classList.add('val-flash');
+  const prevRaw = el.dataset.numVal;
+  const isFirst = prevRaw === undefined;
+  const startVal = isFirst ? 0 : parseFloat(prevRaw);
+  el.dataset.numVal = String(targetVal);
+
+  if (Math.abs(targetVal - startVal) < 0.00001) {
+    el.textContent = formatter(targetVal);
+    return;
   }
+
+  const prevRaf = activeAnimations.get(el);
+  if (prevRaf) cancelAnimationFrame(prevRaf);
+
+  if (!isFirst) {
+    el.classList.remove('num-ticking');
+    void el.offsetWidth;
+    el.classList.add('num-ticking');
+  }
+
+  const t0 = performance.now();
+  function tick(now) {
+    const p = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - p, 4);
+    const curr = startVal + (targetVal - startVal) * eased;
+    el.textContent = formatter(curr);
+    if (p < 1) {
+      activeAnimations.set(el, requestAnimationFrame(tick));
+    } else {
+      el.textContent = formatter(targetVal);
+      activeAnimations.delete(el);
+    }
+  }
+  activeAnimations.set(el, requestAnimationFrame(tick));
 }
 
 function switchTab(which) {
   const isComp = which === 'compare';
-  document.getElementById('paneCompare').style.display = isComp ? 'block' : 'none';
-  document.getElementById('paneHistory').style.display = isComp ? 'none' : 'block';
+  const pComp = document.getElementById('paneCompare');
+  const pHist = document.getElementById('paneHistory');
+  pComp.style.display = isComp ? 'block' : 'none';
+  pHist.style.display = isComp ? 'none' : 'block';
+  const activePane = isComp ? pComp : pHist;
+  activePane.classList.remove('tab-pane-anim');
+  void activePane.offsetWidth;
+  activePane.classList.add('tab-pane-anim');
   document.getElementById('tabBtnCompare').classList.toggle('active', isComp);
   document.getElementById('tabBtnHistory').classList.toggle('active', !isComp);
 }
@@ -989,8 +1251,9 @@ function switchTab(which) {
 function showToast(msg) {
   const el = document.getElementById('toastBox');
   el.textContent = msg;
-  el.style.display = 'block';
-  setTimeout(() => { el.style.display = 'none'; }, 2600);
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2600);
 }
 
 function fmtMoney(val, signed = false) {
@@ -1015,6 +1278,15 @@ function pnlClass(val) {
   return 'pnl-flat';
 }
 
+function stepShares(code, delta) {
+  const el = document.getElementById('sh_' + code);
+  if (!el) return;
+  const curr = parseInt(el.value || '0', 10);
+  const base = isNaN(curr) || curr < 0 ? 0 : Math.floor(curr / 100) * 100;
+  el.value = Math.max(0, base + delta);
+  onFormEdited();
+}
+
 function renderHoldingsForm(specs, holdings, quotes) {
   const box = document.getElementById('holdingsInputs');
   const alreadyBuilt = specs.length > 0 && document.getElementById('row_' + specs[0].code) !== null;
@@ -1035,11 +1307,13 @@ function renderHoldingsForm(specs, holdings, quotes) {
           <div class="etf-sub-line">
             <span id="price_${sp.code}">¥0.000</span>
             <span id="chg_${sp.code}" style="margin-left:4px;">0.00%</span>
-            <span style="margin-left:8px;" id="meta_${sp.code}">· 0 手 (市值 ¥0)</span>
+            <span style="margin-left:5px;">· <span id="lots_${sp.code}">0</span> 手 (市值 <span id="mval_${sp.code}">¥0</span>)</span>
           </div>
         </div>
-        <div>
+        <div class="stepper-group">
+          <button type="button" class="step-adj" title="减少1手(100股)" onclick="stepShares('${sp.code}', -100)">−</button>
           <input type="number" id="sh_${sp.code}" min="0" step="100" value="0" oninput="onFormEdited()">
+          <button type="button" class="step-adj" title="增加1手(100股)" onclick="stepShares('${sp.code}', 100)">+</button>
         </div>
       `;
       box.appendChild(div);
@@ -1059,16 +1333,15 @@ function renderHoldingsForm(specs, holdings, quotes) {
     const badgeEl = document.getElementById('badge_' + sp.code);
     if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
 
-    flashIfChanged(document.getElementById('price_' + sp.code), '¥' + p.toFixed(3));
+    animateNumber(document.getElementById('price_' + sp.code), p, v => '¥' + v.toFixed(3), 380);
     const chgEl = document.getElementById('chg_' + sp.code);
     if (chgEl) {
       chgEl.className = pnlClass(chg);
       chgEl.textContent = fmtPct(chg);
     }
-    const metaEl = document.getElementById('meta_' + sp.code);
-    if (metaEl) {
-      metaEl.textContent = `· ${Math.floor(sh / 100)} 手 (市值 ¥${Math.round(sh * p).toLocaleString()})`;
-    }
+    const lotsEl = document.getElementById('lots_' + sp.code);
+    if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
+    animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 360);
     const inputEl = document.getElementById('sh_' + sp.code);
     if (inputEl && document.activeElement !== inputEl) {
       inputEl.value = sh;
@@ -1098,33 +1371,43 @@ function onFormEdited() {
     const v = parseInt(el ? el.value : '0', 10);
     const sh = isNaN(v) || v < 0 ? 0 : Math.floor(v / 100) * 100;
     const p = (latestQuotes[sp.code] && latestQuotes[sp.code].price) || 0;
-    const m = document.getElementById('meta_' + sp.code);
-    if (m) m.textContent = `· ${Math.floor(sh/100)} 手 (市值 ¥${Math.round(sh*p).toLocaleString()})`;
+    const isHeld = sh > 0;
+    const rowEl = document.getElementById('row_' + sp.code);
+    if (rowEl) rowEl.className = 'etf-item-row ' + (isHeld ? 'is-held' : 'is-empty');
+    const badgeEl = document.getElementById('badge_' + sp.code);
+    if (badgeEl) badgeEl.style.display = isHeld ? 'inline-block' : 'none';
+    const lotsEl = document.getElementById('lots_' + sp.code);
+    if (lotsEl) lotsEl.textContent = String(Math.floor(sh / 100));
+    animateNumber(document.getElementById('mval_' + sp.code), Math.round(sh * p), v => '¥' + Math.round(v).toLocaleString(), 280);
   });
 }
 
 function renderKpiAndHistory(pnl, historyList) {
-  document.getElementById('quoteClockText').textContent = pnl.quote_time || '--';
-  flashIfChanged(document.getElementById('kpiTotalAssets'), fmtMoney(pnl.total_assets, false));
-  document.getElementById('kpiAssetBreakdown').textContent =
-    `持仓市值 ${fmtMoney(pnl.holdings_value)} · 可用资金 ${fmtMoney(pnl.cash_total)}`;
-  document.getElementById('kpiNetInvested').textContent = fmtMoney(pnl.net_invested, false);
+  const fullStamp = pnl.quote_time || '--';
+  const shortTime = fullStamp.includes(' ') ? fullStamp.split(' ')[1] : fullStamp;
+  document.getElementById('quoteClockText').textContent = shortTime;
+  document.getElementById('quoteDateTooltip').title = '最新盘口报价时间：' + fullStamp;
+
+  animateNumber(document.getElementById('kpiTotalAssets'), pnl.total_assets, v => fmtMoney(v, false));
+  animateNumber(document.getElementById('kpiHoldVal'), pnl.holdings_value, v => fmtMoney(v, false));
+  animateNumber(document.getElementById('kpiCashVal'), pnl.cash_total, v => fmtMoney(v, false));
+  animateNumber(document.getElementById('kpiNetInvested'), pnl.net_invested, v => fmtMoney(v, false));
 
   const totEl = document.getElementById('kpiTotalPnl');
   totEl.className = 'kpi-value ' + pnlClass(pnl.total_pnl);
-  flashIfChanged(totEl, fmtMoney(pnl.total_pnl, true));
+  animateNumber(totEl, pnl.total_pnl, v => fmtMoney(v, true));
   const totPctEl = document.getElementById('kpiTotalPctBadge');
-  totPctEl.textContent = fmtPct(pnl.total_pnl_pct, true);
   totPctEl.className = 'num ' + pnlClass(pnl.total_pnl);
+  animateNumber(totPctEl, pnl.total_pnl_pct, v => fmtPct(v, true));
   document.getElementById('kpiSinceLast').textContent =
     `较上次保存变动：${fmtMoney(pnl.since_last_pnl, true)}`;
 
   const dayEl = document.getElementById('kpiTodayPnl');
   dayEl.className = 'kpi-value ' + pnlClass(pnl.today_pnl);
-  flashIfChanged(dayEl, fmtMoney(pnl.today_pnl, true));
+  animateNumber(dayEl, pnl.today_pnl, v => fmtMoney(v, true));
   const dayPctEl = document.getElementById('kpiTodayPctBadge');
-  dayPctEl.textContent = fmtPct(pnl.today_pnl_pct, true);
   dayPctEl.className = 'num ' + pnlClass(pnl.today_pnl);
+  animateNumber(dayPctEl, pnl.today_pnl_pct, v => fmtPct(v, true));
 
   const hBody = document.getElementById('historyTableBody');
   const count = historyList ? historyList.length : 0;
@@ -1150,23 +1433,28 @@ function renderKpiAndHistory(pnl, historyList) {
   });
 }
 
-function renderOrder(order, historyList) {
+function renderOrder(order, historyList, animateSteps = false) {
   lastOrder = order;
   document.getElementById('asOfDate').textContent = order.as_of_date;
   renderKpiAndHistory(order.pnl, historyList);
 
+  const e0 = animateSteps ? ' anim-enter' : '';
+  const e1 = animateSteps ? ' anim-enter anim-d1' : '';
+  const e2 = animateSteps ? ' anim-enter anim-d2' : '';
+  const e3 = animateSteps ? ' anim-enter anim-d3' : '';
+
   const box = document.getElementById('planResultBox');
   if (order.status === 'EMPTY') {
-    box.innerHTML = `<div class="status-banner status-warn">${order.headline}</div>`;
+    box.innerHTML = `<div class="status-banner status-warn${e0}">${order.headline}</div>`;
   } else {
     let bCls = 'status-ok';
     if (order.status === 'REBALANCE') bCls = 'status-warn';
     if (order.status === 'INITIAL_BUILD' || order.status === 'CASH_TOPUP_ONLY') bCls = 'status-buy';
 
-    let html = `<div class="status-banner ${bCls}">${order.headline}</div>`;
+    let html = `<div class="status-banner ${bCls}${e0}">${order.headline}</div>`;
 
     if (order.sells && order.sells.length > 0) {
-      html += `<div class="step-card step-sell"><div class="step-head">第一步 · 先卖出释放资金</div>`;
+      html += `<div class="step-card step-sell${e1}"><div class="step-head">第一步 · 先卖出释放资金</div>`;
       order.sells.forEach(s => {
         html += `<div class="action-item">
           <span>${s.code} ${s.name} <small style="color:var(--muted);">参考价 ¥${s.latest_price.toFixed(3)}</small></span>
@@ -1180,7 +1468,7 @@ function renderOrder(order, historyList) {
       const headText = (order.sells && order.sells.length > 0)
         ? '第二步 · 再用可用资金买入'
         : '买入清单 · 在手机股票APP按整手委托';
-      html += `<div class="step-card step-buy"><div class="step-head">${headText}</div>`;
+      html += `<div class="step-card step-buy${e2}"><div class="step-head">${headText}</div>`;
       order.buys.forEach(b => {
         html += `<div class="action-item">
           <span>${b.code} ${b.name} <small style="color:var(--muted);">参考价 ¥${b.latest_price.toFixed(3)}</small></span>
@@ -1191,7 +1479,7 @@ function renderOrder(order, historyList) {
     }
 
     if (order.stop_alert_code && order.stop_alert_price) {
-      html += `<div class="step-card step-alert">
+      html += `<div class="step-card step-alert${e2}">
         <div class="step-head">第三步 · 手机APP到价提醒</div>
         <div style="font-size:14px; font-weight:700;">
           请为 <strong>${order.stop_alert_code} ${order.stop_alert_name}</strong> 设置跌破提醒：
@@ -1203,17 +1491,17 @@ function renderOrder(order, historyList) {
 
     if (order.status !== 'HOLD_NO_ACTION') {
       html += `
-      <div class="commit-footer">
+      <div class="commit-footer${e3}">
         <div style="font-size:13px; font-weight:700;">
           成交后预计剩余现金 <strong>${fmtMoney(order.projected_cash)}</strong> · 累计本金记为 <strong>${fmtMoney(order.projected_net_invested)}</strong>
         </div>
-        <button class="btn btn-coral" onclick="openCommitPop()">我已按单确认买入/卖出（记录新仓位并同步 Git）</button>
+        <button class="btn btn-coral" onclick="openCommitPop(event)">我已按单确认买入/卖出（记录新仓位并同步 Git）</button>
 
-        <div class="popconfirm" id="commitPopBox">
+        <div class="popconfirm" id="commitPopBox" onclick="event.stopPropagation()">
           <div class="popconfirm-title">确认已完成交易并同步到 GitHub？</div>
           <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:6px;">成交后账上剩余零头现金（元）：</div>
           <input type="number" id="projCashInput" min="0" step="0.01" value="${order.projected_cash.toFixed(2)}" style="width:100%; text-align:left; margin-bottom:8px;">
-          <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; cursor:pointer;">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800;">
             <input type="checkbox" id="pushGitChk" checked style="accent-color:var(--cobalt);">
             <span>同时 git commit & push 同步至远程仓库</span>
           </label>
@@ -1228,7 +1516,27 @@ function renderOrder(order, historyList) {
   }
 
   const tbody = document.getElementById('compareTableBody');
-  tbody.innerHTML = '';
+  const tableBuilt = order.rows.length > 0 && document.getElementById('cmp_tr_' + order.rows[0].code) !== null;
+  if (!tableBuilt) {
+    tbody.innerHTML = '';
+    order.rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.id = 'cmp_tr_' + r.code;
+      tr.innerHTML = `
+        <td><strong>${r.code}</strong></td>
+        <td id="cmp_name_${r.code}"></td>
+        <td><span id="cmp_price_${r.code}">¥0.000</span> <span id="cmp_day_${r.code}"></span></td>
+        <td id="cmp_cost_${r.code}">--</td>
+        <td id="cmp_pnl_${r.code}">--</td>
+        <td id="cmp_curr_${r.code}">0 (0.0%)</td>
+        <td><strong id="cmp_tgt_${r.code}">0.0%</strong></td>
+        <td><strong id="cmp_after_${r.code}">0 (0手)</strong></td>
+        <td id="cmp_delta_${r.code}">不变</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
   order.rows.forEach(r => {
     let deltaText = '不变';
     let deltaStyle = 'color:var(--muted);';
@@ -1243,31 +1551,46 @@ function renderOrder(order, historyList) {
     const holdCls = pnlClass(r.holding_pnl);
     const isHeld = r.current_shares > 0;
     const heldTag = isHeld ? ` <span class="held-badge">持仓中</span>` : '';
-    const costText = isHeld
-      ? `¥${r.cost_price.toFixed(3)} <button class="tiny-link" style="margin-left:4px;" onclick="openCostPop('${r.code}', '${r.name}', ${r.cost_price})">修改</button>`
-      : '--';
-    const holdPnlText = isHeld
-      ? `${fmtMoney(r.holding_pnl, true)} (${fmtPct(r.holding_pnl_pct)})`
+    const costHtml = isHeld
+      ? `¥${r.cost_price.toFixed(3)} <button class="tiny-link" style="margin-left:4px;" onclick="openCostPop(event, '${r.code}', '${r.name}', ${r.cost_price})">修改</button>`
       : '--';
 
-    const tr = document.createElement('tr');
-    if (isHeld) tr.style.background = '#FFFDF6';
-    tr.innerHTML = `
-      <td><strong>${r.code}</strong></td>
-      <td>${r.name}${heldTag}</td>
-      <td>¥${r.latest_price.toFixed(3)} <span class="${dayCls}">(${fmtPct(r.day_change_pct)})</span></td>
-      <td>${costText}</td>
-      <td class="${holdCls}">${holdPnlText}</td>
-      <td>${r.current_shares} (${(r.current_weight*100).toFixed(1)}%)</td>
-      <td><strong>${(r.target_weight*100).toFixed(1)}%</strong></td>
-      <td><strong>${r.after_shares} (${r.after_lots}手)</strong></td>
-      <td style="${deltaStyle}">${deltaText}</td>
-    `;
-    tbody.appendChild(tr);
+    const tr = document.getElementById('cmp_tr_' + r.code);
+    if (tr) tr.style.background = isHeld ? '#FFFDF6' : '';
+    document.getElementById('cmp_name_' + r.code).innerHTML = `${r.name}${heldTag}`;
+    animateNumber(document.getElementById('cmp_price_' + r.code), r.latest_price, v => '¥' + v.toFixed(3), 380);
+    const dayEl = document.getElementById('cmp_day_' + r.code);
+    dayEl.className = dayCls;
+    dayEl.textContent = `(${fmtPct(r.day_change_pct)})`;
+    document.getElementById('cmp_cost_' + r.code).innerHTML = costHtml;
+
+    const pnlEl = document.getElementById('cmp_pnl_' + r.code);
+    pnlEl.className = holdCls;
+    if (isHeld) {
+      animateNumber(pnlEl, r.holding_pnl, v => `${fmtMoney(v, true)} (${fmtPct(r.holding_pnl_pct)})`, 380);
+    } else {
+      delete pnlEl.dataset.numVal;
+      pnlEl.textContent = '--';
+    }
+
+    document.getElementById('cmp_curr_' + r.code).textContent = `${r.current_shares} (${(r.current_weight*100).toFixed(1)}%)`;
+    document.getElementById('cmp_tgt_' + r.code).textContent = `${(r.target_weight*100).toFixed(1)}%`;
+    animateNumber(document.getElementById('cmp_after_' + r.code), r.after_shares, v => `${Math.round(v)} (${Math.round(v/100)}手)`, 360);
+    const deltaEl = document.getElementById('cmp_delta_' + r.code);
+    deltaEl.setAttribute('style', deltaStyle);
+    deltaEl.textContent = deltaText;
   });
 }
 
-function openCommitPop() {
+function closeAllPops() {
+  closeCommitPop();
+  closeBasePop();
+  closeCostPop();
+}
+function openCommitPop(ev) {
+  if (ev) ev.stopPropagation();
+  closeBasePop();
+  closeCostPop();
   const el = document.getElementById('commitPopBox');
   if (el) el.classList.add('open');
 }
@@ -1275,7 +1598,10 @@ function closeCommitPop() {
   const el = document.getElementById('commitPopBox');
   if (el) el.classList.remove('open');
 }
-function toggleBasePop() {
+function toggleBasePop(ev) {
+  if (ev) ev.stopPropagation();
+  closeCommitPop();
+  closeCostPop();
   const el = document.getElementById('basePopBox');
   if (!el) return;
   if (el.classList.contains('open')) {
@@ -1287,17 +1613,27 @@ function toggleBasePop() {
   }
 }
 function closeBasePop() {
-  document.getElementById('basePopBox').classList.remove('open');
+  const el = document.getElementById('basePopBox');
+  if (el) el.classList.remove('open');
 }
-function openCostPop(code, name, currCost) {
+function openCostPop(ev, code, name, currCost) {
+  if (ev) ev.stopPropagation();
+  closeCommitPop();
+  closeBasePop();
   editingCostCode = code;
   document.getElementById('costPopTitle').textContent = `校准 ${code} ${name} 成本单价（元）`;
   document.getElementById('costPopInput').value = Number(currCost).toFixed(3);
   document.getElementById('costPopBox').classList.add('open');
 }
 function closeCostPop() {
-  document.getElementById('costPopBox').classList.remove('open');
+  const el = document.getElementById('costPopBox');
+  if (el) el.classList.remove('open');
 }
+
+document.addEventListener('click', () => closeAllPops());
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') closeAllPops();
+});
 
 async function confirmCostPrice() {
   if (!editingCostCode) return;
@@ -1306,49 +1642,59 @@ async function confirmCostPrice() {
   const curr = collectFormInputs();
   const overrides = {};
   overrides[editingCostCode] = val;
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      holdings: curr.holdings,
-      available_cash: curr.available_cash,
-      cost_prices_override: overrides,
-      record_snapshot: false,
-      push_git: true
-    })
-  });
+  setLoadingState(true, '正在同步成本单价...');
+  const [res] = await Promise.all([
+    fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: curr.available_cash,
+        cost_prices_override: overrides,
+        record_snapshot: false,
+        push_git: true
+      })
+    }),
+    waitMs(450)
+  ]);
   const respData = await res.json();
   savedPortfolio = respData.portfolio;
   closeCostPop();
+  setLoadingState(false);
   showToast(respData.git_sync ? respData.git_sync.message : '成本单价已更新');
-  await computePlan();
+  await computePlan(false);
 }
 
 async function confirmBaseInvested() {
   const val = parseFloat(document.getElementById('overrideInvestedInput').value || '0');
   const cleanVal = isNaN(val) || val < 0 ? 0 : val;
   const curr = collectFormInputs();
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      holdings: curr.holdings,
-      available_cash: curr.available_cash,
-      net_invested_capital: cleanVal,
-      record_snapshot: false,
-      push_git: true
-    })
-  });
+  setLoadingState(true, '正在同步累计本金...');
+  const [res] = await Promise.all([
+    fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: curr.available_cash,
+        net_invested_capital: cleanVal,
+        record_snapshot: false,
+        push_git: true
+      })
+    }),
+    waitMs(450)
+  ]);
   const respData = await res.json();
   savedPortfolio = respData.portfolio;
   document.getElementById('addedCapInput').value = 0;
   closeBasePop();
+  setLoadingState(false);
   showToast(respData.git_sync ? respData.git_sync.message : '累计投入总本金已校准');
-  await computePlan();
+  await computePlan(false);
 }
 
 async function loadInitialState() {
-  const res = await fetch('/api/state');
+  const [res] = await Promise.all([fetch('/api/state'), waitMs(380)]);
   const data = await res.json();
   appSpecs = data.specs;
   latestQuotes = data.quotes;
@@ -1362,49 +1708,51 @@ async function loadInitialState() {
   }
   document.getElementById('cashInput').value = savedPortfolio.available_cash;
   document.getElementById('addedCapInput').value = 0;
+  document.getElementById('bootOverlay').classList.add('done');
   renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
-  renderOrder(data.initial_order, savedPortfolio.history);
+  renderOrder(data.initial_order, savedPortfolio.history, true);
 }
 
-async function computePlan() {
-  if (isBusy) return;
+async function computePlan(showLoader = true) {
+  if (showLoader && isBusy) return;
   const payload = collectFormInputs();
-  setLoadingState('planBtn', true);
-  const [res] = await Promise.all([
+  if (showLoader) setLoadingState(true, '正在核算本月操作单...');
+  const tasks = [
     fetch('/api/plan', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    }),
-    waitMs(420)
-  ]);
+    })
+  ];
+  if (showLoader) tasks.push(waitMs(450));
+  const [res] = await Promise.all(tasks);
   const data = await res.json();
   latestQuotes = data.quotes;
   savedPortfolio = data.portfolio;
   renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
-  renderOrder(data.order, savedPortfolio.history);
-  setLoadingState('planBtn', false);
+  renderOrder(data.order, savedPortfolio.history, true);
+  if (showLoader) setLoadingState(false);
 }
 
 async function manualRefreshQuotes(silent = false) {
   if (isBusy) return;
   secondsLeft = 60;
   const payload = collectFormInputs();
-  setLoadingState('refreshBtn', true);
+  setLoadingState(true, '正在拉取盘口最新报价...');
   const [res] = await Promise.all([
     fetch('/api/quotes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     }),
-    waitMs(460)
+    waitMs(500)
   ]);
   const data = await res.json();
   latestQuotes = data.quotes;
   savedPortfolio = data.portfolio;
   renderHoldingsForm(appSpecs, payload.holdings, latestQuotes);
-  renderOrder(data.order, savedPortfolio.history);
-  setLoadingState('refreshBtn', false);
+  renderOrder(data.order, savedPortfolio.history, false);
+  setLoadingState(false);
   if (!silent) showToast('已刷新盘口最新价格与盈亏');
 }
 
@@ -1414,18 +1762,21 @@ async function saveManualInputs() {
   const baseInv = (savedPortfolio && savedPortfolio.net_invested_capital > 0)
     ? savedPortfolio.net_invested_capital + curr.added_capital
     : null;
-  showToast('正在保存并推送到 GitHub...');
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      holdings: curr.holdings,
-      available_cash: effCash,
-      net_invested_capital: baseInv,
-      record_snapshot: false,
-      push_git: true
-    })
-  });
+  setLoadingState(true, '正在保存并推送到 GitHub...');
+  const [res] = await Promise.all([
+    fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: curr.holdings,
+        available_cash: effCash,
+        net_invested_capital: baseInv,
+        record_snapshot: false,
+        push_git: true
+      })
+    }),
+    waitMs(500)
+  ]);
   const respData = await res.json();
   savedPortfolio = respData.portfolio;
   document.getElementById('cashInput').value = savedPortfolio.available_cash;
@@ -1433,8 +1784,9 @@ async function saveManualInputs() {
   const syncNote = respData.git_sync ? respData.git_sync.message : '本地已保存';
   document.getElementById('savedStamp').textContent =
     `${syncNote}（时间：${savedPortfolio.updated_at}）`;
+  setLoadingState(false);
   showToast(syncNote);
-  await computePlan();
+  await computePlan(false);
 }
 
 async function confirmSaveProjected() {
@@ -1448,17 +1800,21 @@ async function confirmSaveProjected() {
     btn.disabled = true;
     btn.textContent = wantPush ? '正在推送 Git...' : '正在保存...';
   }
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      holdings: lastOrder.projected_holdings,
-      available_cash: isNaN(cashVal) || cashVal < 0 ? 0 : cashVal,
-      net_invested_capital: lastOrder.projected_net_invested,
-      record_snapshot: true,
-      push_git: wantPush
-    })
-  });
+  setLoadingState(true, wantPush ? '正在保存新仓位并推送 GitHub...' : '正在保存新仓位...');
+  const [res] = await Promise.all([
+    fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        holdings: lastOrder.projected_holdings,
+        available_cash: isNaN(cashVal) || cashVal < 0 ? 0 : cashVal,
+        net_invested_capital: lastOrder.projected_net_invested,
+        record_snapshot: true,
+        push_git: wantPush
+      })
+    }),
+    waitMs(500)
+  ]);
   const respData = await res.json();
   savedPortfolio = respData.portfolio;
   closeCommitPop();
@@ -1468,8 +1824,9 @@ async function confirmSaveProjected() {
   document.getElementById('savedStamp').textContent =
     `${syncNote}（时间：${savedPortfolio.updated_at}）`;
   renderHoldingsForm(appSpecs, savedPortfolio.holdings, latestQuotes);
+  setLoadingState(false);
   showToast(syncNote);
-  await computePlan();
+  await computePlan(false);
 }
 
 function isTradingSessionNow() {
@@ -1485,19 +1842,20 @@ function fmtCountdown(sec) {
 }
 
 function toggleAutoRefresh() {
+  autoRefreshEnabled = !autoRefreshEnabled;
   secondsLeft = 60;
-  const chk = document.getElementById('autoRefreshChk').checked;
-  document.getElementById('countdownText').textContent = chk ? fmtCountdown(60) : '已暂停';
+  const btn = document.getElementById('autoToggleBtn');
+  btn.classList.toggle('paused', !autoRefreshEnabled);
+  btn.title = autoRefreshEnabled
+    ? '1分钟自动刷新已开启（点击暂停或开启）'
+    : '1分钟自动刷新已暂停（点击重新开启）';
+  document.getElementById('countdownText').textContent = autoRefreshEnabled ? fmtCountdown(60) : '已停';
 }
 
 function startPollingLoop() {
   if (timerHandle) clearInterval(timerHandle);
   timerHandle = setInterval(async () => {
-    const chk = document.getElementById('autoRefreshChk');
-    if (!chk || !chk.checked) {
-      document.getElementById('countdownText').textContent = '已暂停';
-      return;
-    }
+    if (!autoRefreshEnabled) return;
     if (isBusy) return;
     secondsLeft -= 1;
     if (secondsLeft <= 0) {
