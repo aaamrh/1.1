@@ -133,7 +133,7 @@ INDEX_HTML = """<!DOCTYPE html>
     cursor: pointer;
   }
 
-  /* 按钮体系：无粗边，干净胶囊 */
+  /* 按钮体系：无外框胶囊按键 */
   .btn {
     cursor: pointer;
     font-family: inherit;
@@ -190,7 +190,7 @@ INDEX_HTML = """<!DOCTYPE html>
     margin-bottom: 18px;
   }
 
-  /* 顶部整合4列盈亏总览条（单张白卡，内部仅浅细竖线分隔） */
+  /* 顶部整合4列盈亏总览条 */
   .kpi-strip {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -344,7 +344,7 @@ INDEX_HTML = """<!DOCTYPE html>
     align-items: center;
   }
 
-  /* 右侧操作建议区（纯色柔和底块，零粗边框） */
+  /* 右侧操作建议区 */
   .notice-block {
     border-radius: 12px;
     padding: 14px 16px;
